@@ -1,0 +1,15 @@
+{
+ "modo": "banco",
+ "remitente": "Sindicato de Trabajadores de Servicios",
+ "n_preguntas": 4,
+ "ofrecer_mas": true,
+ "n_extra": 3,
+ "seguimientos": true,
+ "campana": "general",
+ "temas_desactivados": [],
+ "preguntas_desactivadas": [],
+ "cierre_extra": "",
+ "min_respuestas_ganadora": 30,
+ "chats_por_linea": true,
+ "ofrecer_repetir": true
+}

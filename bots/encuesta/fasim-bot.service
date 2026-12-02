@@ -1,0 +1,19 @@
+[Unit]
+Description=FASIM bot de encuesta WhatsApp
+After=network.target
+
+[Service]
+User=fasimbot
+Group=fasimbot
+WorkingDirectory=/var/www/fasim-bot-encuesta
+EnvironmentFile=/etc/fasim-bot/bot.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/var/www/fasim-bot-encuesta/venv/bin/gunicorn --workers 1 --threads 8 --bind 127.0.0.1:8091 --timeout 30 --access-logfile - --access-logformat "%%(h)s \"%%(m)s %%(U)s\" %%(s)s %%(L)ss" app:app
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+UMask=0007
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

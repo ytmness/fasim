@@ -1,0 +1,11 @@
+Origen en el VPS:
+
+  /var/www/fasim-bot-encuesta/   (código; sin venv)
+  /etc/systemd/system/fasim-bot.service
+  /etc/nginx/snippets/fasim-bot.conf  →  ver deploy/nginx/snippets/
+
+No se incluye:
+  /etc/fasim-bot/bot.env
+  /etc/fasim-bot-internal/internal.key
+  venv/
+  la base SQLite de encuestas

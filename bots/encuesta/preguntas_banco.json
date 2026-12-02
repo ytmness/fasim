@@ -1,0 +1,1266 @@
+{
+ "version": "2026-11-23",
+ "nota": "Banco de 30 (propuesta). Seguimientos = propuesta del bot, ajustables.",
+ "preguntas": [
+  {
+   "id": "T1",
+   "tema": "Transporte",
+   "texto": "¿Qué tal es el servicio de transporte de su empresa?",
+   "opciones": [
+    {
+     "id": "T1_1",
+     "titulo": "Muy bueno",
+     "dolor": 0
+    },
+    {
+     "id": "T1_2",
+     "titulo": "Bueno",
+     "dolor": 0
+    },
+    {
+     "id": "T1_3",
+     "titulo": "Regular",
+     "dolor": 1
+    },
+    {
+     "id": "T1_4",
+     "titulo": "Malo",
+     "dolor": 2
+    },
+    {
+     "id": "T1_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "04:13, 13:48",
+   "sensible": false,
+   "seguimiento": {
+    "texto": "¿Qué es lo que más falla del transporte?",
+    "min_dolor": 1,
+    "opciones": [
+     {
+      "id": "T1_S1",
+      "titulo": "Llega tarde"
+     },
+     {
+      "id": "T1_S2",
+      "titulo": "No pasa por mi punto"
+     },
+     {
+      "id": "T1_S3",
+      "titulo": "Unidades en mal estado"
+     },
+     {
+      "id": "T1_S4",
+      "titulo": "Vamos muy llenos"
+     },
+     {
+      "id": "T1_SOTRO",
+      "titulo": "Otro / agregar detalle"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T2",
+   "tema": "Transporte",
+   "texto": "¿El camión pasa a tiempo por usted en su punto de siempre?",
+   "opciones": [
+    {
+     "id": "T2_1",
+     "titulo": "Siempre",
+     "dolor": 0
+    },
+    {
+     "id": "T2_2",
+     "titulo": "Casi siempre",
+     "dolor": 1
+    },
+    {
+     "id": "T2_3",
+     "titulo": "A veces",
+     "dolor": 2
+    },
+    {
+     "id": "T2_4",
+     "titulo": "Casi nunca",
+     "dolor": 2
+    },
+    {
+     "id": "T2_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "04:40, 49:26, 54:37, 55:26",
+   "sensible": false,
+   "seguimiento": {
+    "texto": "¿Esto le ha hecho llegar tarde o perder algún bono?",
+    "min_dolor": 1,
+    "opciones": [
+     {
+      "id": "T2_S1",
+      "titulo": "Sí, he llegado tarde"
+     },
+     {
+      "id": "T2_S2",
+      "titulo": "Sí, perdí un bono"
+     },
+     {
+      "id": "T2_S3",
+      "titulo": "No"
+     },
+     {
+      "id": "T2_SOTRO",
+      "titulo": "Otro / agregar detalle"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T3",
+   "tema": "Transporte",
+   "texto": "¿Ha llegado tarde al trabajo por culpa del transporte?",
+   "opciones": [
+    {
+     "id": "T3_1",
+     "titulo": "No, nunca",
+     "dolor": 0
+    },
+    {
+     "id": "T3_2",
+     "titulo": "Alguna vez",
+     "dolor": 1
+    },
+    {
+     "id": "T3_3",
+     "titulo": "Seguido",
+     "dolor": 2
+    },
+    {
+     "id": "T3_4",
+     "titulo": "Sí, y perdí mi bono",
+     "dolor": 2
+    },
+    {
+     "id": "T3_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "55:30, 55:37",
+   "sensible": false
+  },
+  {
+   "id": "T4",
+   "tema": "Transporte",
+   "texto": "Al salir de su turno, ¿le dejan salir a tiempo para alcanzar el transporte?",
+   "opciones": [
+    {
+     "id": "T4_1",
+     "titulo": "Sí, siempre",
+     "dolor": 0
+    },
+    {
+     "id": "T4_2",
+     "titulo": "A veces no",
+     "dolor": 1
+    },
+    {
+     "id": "T4_3",
+     "titulo": "Casi nunca",
+     "dolor": 2
+    },
+    {
+     "id": "T4_4",
+     "titulo": "Me ha dejado el camión",
+     "dolor": 2
+    },
+    {
+     "id": "T4_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "55:51, 56:08, 56:34",
+   "sensible": false
+  },
+  {
+   "id": "T5",
+   "tema": "Transporte",
+   "texto": "¿Qué es lo que más falla en las unidades del transporte?",
+   "opciones": [
+    {
+     "id": "T5_1",
+     "titulo": "Nada, todo bien",
+     "dolor": 0
+    },
+    {
+     "id": "T5_2",
+     "titulo": "No sirve el clima",
+     "dolor": 2
+    },
+    {
+     "id": "T5_3",
+     "titulo": "Vamos de pie",
+     "dolor": 2
+    },
+    {
+     "id": "T5_4",
+     "titulo": "Están sucias",
+     "dolor": 1
+    },
+    {
+     "id": "T5_5",
+     "titulo": "Están en mal estado",
+     "dolor": 2
+    },
+    {
+     "id": "T5_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "49:54, 50:12, 50:15, 55:08",
+   "sensible": false
+  },
+  {
+   "id": "C1",
+   "tema": "Comedor",
+   "texto": "¿Qué tal está la comida del comedor?",
+   "opciones": [
+    {
+     "id": "C1_1",
+     "titulo": "Muy buena",
+     "dolor": 0
+    },
+    {
+     "id": "C1_2",
+     "titulo": "Buena",
+     "dolor": 0
+    },
+    {
+     "id": "C1_3",
+     "titulo": "Regular",
+     "dolor": 1
+    },
+    {
+     "id": "C1_4",
+     "titulo": "Mala",
+     "dolor": 2
+    },
+    {
+     "id": "C1_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "37:52, 38:01, 38:33",
+   "sensible": false,
+   "seguimiento": {
+    "texto": "¿Qué es lo que más falla de la comida?",
+    "min_dolor": 1,
+    "opciones": [
+     {
+      "id": "C1_S1",
+      "titulo": "No sabe bien"
+     },
+     {
+      "id": "C1_S2",
+      "titulo": "La porción es poca"
+     },
+     {
+      "id": "C1_S3",
+      "titulo": "Llega fría"
+     },
+     {
+      "id": "C1_S4",
+      "titulo": "Falta higiene"
+     },
+     {
+      "id": "C1_SOTRO",
+      "titulo": "Otro / agregar detalle"
+     }
+    ]
+   }
+  },
+  {
+   "id": "C2",
+   "tema": "Comedor",
+   "texto": "¿La porción de comida le alcanza?",
+   "opciones": [
+    {
+     "id": "C2_1",
+     "titulo": "Sí, es suficiente",
+     "dolor": 0
+    },
+    {
+     "id": "C2_2",
+     "titulo": "A veces",
+     "dolor": 1
+    },
+    {
+     "id": "C2_3",
+     "titulo": "No, es poca",
+     "dolor": 2
+    },
+    {
+     "id": "C2_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "38:40",
+   "sensible": false
+  },
+  {
+   "id": "C3",
+   "tema": "Comedor",
+   "texto": "¿Cómo está el comedor? (limpieza, mesas, sillas, microondas)",
+   "opciones": [
+    {
+     "id": "C3_1",
+     "titulo": "Muy bien",
+     "dolor": 0
+    },
+    {
+     "id": "C3_2",
+     "titulo": "Bien",
+     "dolor": 0
+    },
+    {
+     "id": "C3_3",
+     "titulo": "Regular",
+     "dolor": 1
+    },
+    {
+     "id": "C3_4",
+     "titulo": "Mal",
+     "dolor": 2
+    },
+    {
+     "id": "C3_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "38:50, 38:53, 52:44, 52:55",
+   "sensible": false,
+   "seguimiento": {
+    "texto": "¿Qué es lo que más falla del comedor?",
+    "min_dolor": 1,
+    "opciones": [
+     {
+      "id": "C3_S1",
+      "titulo": "Limpieza"
+     },
+     {
+      "id": "C3_S2",
+      "titulo": "Faltan mesas o sillas"
+     },
+     {
+      "id": "C3_S3",
+      "titulo": "Faltan microondas"
+     },
+     {
+      "id": "C3_S4",
+      "titulo": "Es muy chico"
+     },
+     {
+      "id": "C3_SOTRO",
+      "titulo": "Otro / agregar detalle"
+     }
+    ]
+   }
+  },
+  {
+   "id": "C4",
+   "tema": "Comedor",
+   "texto": "¿Alguna vez le ha salido algún insecto o algo raro en la comida?",
+   "opciones": [
+    {
+     "id": "C4_1",
+     "titulo": "Nunca",
+     "dolor": 0
+    },
+    {
+     "id": "C4_2",
+     "titulo": "Una vez",
+     "dolor": 1
+    },
+    {
+     "id": "C4_3",
+     "titulo": "Varias veces",
+     "dolor": 2
+    },
+    {
+     "id": "C4_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "38:55, 39:21",
+   "sensible": false
+  },
+  {
+   "id": "C5",
+   "tema": "Comedor",
+   "texto": "¿Le respetan su horario de comida completo?",
+   "opciones": [
+    {
+     "id": "C5_1",
+     "titulo": "Sí, siempre",
+     "dolor": 0
+    },
+    {
+     "id": "C5_2",
+     "titulo": "Me apuran a regresar",
+     "dolor": 2
+    },
+    {
+     "id": "C5_3",
+     "titulo": "Me interrumpen",
+     "dolor": 1
+    },
+    {
+     "id": "C5_4",
+     "titulo": "No me dan el tiempo",
+     "dolor": 2
+    },
+    {
+     "id": "C5_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "37:52, 58:04, 58:11, 58:33, 58:41",
+   "sensible": false
+  },
+  {
+   "id": "B1",
+   "tema": "Instalaciones",
+   "texto": "¿Cómo están los baños en su trabajo?",
+   "opciones": [
+    {
+     "id": "B1_1",
+     "titulo": "Bien",
+     "dolor": 0
+    },
+    {
+     "id": "B1_2",
+     "titulo": "Regular",
+     "dolor": 1
+    },
+    {
+     "id": "B1_3",
+     "titulo": "Mal",
+     "dolor": 2
+    },
+    {
+     "id": "B1_4",
+     "titulo": "Muy mal",
+     "dolor": 2
+    },
+    {
+     "id": "B1_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "53:23, 53:26",
+   "sensible": false,
+   "seguimiento": {
+    "texto": "¿Qué es lo que más falla de los baños?",
+    "min_dolor": 1,
+    "opciones": [
+     {
+      "id": "B1_S1",
+      "titulo": "Limpieza"
+     },
+     {
+      "id": "B1_S2",
+      "titulo": "No hay papel o jabón"
+     },
+     {
+      "id": "B1_S3",
+      "titulo": "Están descompuestos"
+     },
+     {
+      "id": "B1_S4",
+      "titulo": "Son muy pocos"
+     },
+     {
+      "id": "B1_SOTRO",
+      "titulo": "Otro / agregar detalle"
+     }
+    ]
+   }
+  },
+  {
+   "id": "P1",
+   "tema": "Pago",
+   "texto": "¿Su pago llega completo y sin errores?",
+   "opciones": [
+    {
+     "id": "P1_1",
+     "titulo": "Siempre",
+     "dolor": 0
+    },
+    {
+     "id": "P1_2",
+     "titulo": "Casi siempre",
+     "dolor": 1
+    },
+    {
+     "id": "P1_3",
+     "titulo": "A veces falla",
+     "dolor": 2
+    },
+    {
+     "id": "P1_4",
+     "titulo": "Falla seguido",
+     "dolor": 2
+    },
+    {
+     "id": "P1_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "06:15, 40:08, 40:17",
+   "sensible": false,
+   "seguimiento": {
+    "texto": "¿Qué es lo que más falla en su pago?",
+    "min_dolor": 1,
+    "opciones": [
+     {
+      "id": "P1_S1",
+      "titulo": "Tiempo extra"
+     },
+     {
+      "id": "P1_S2",
+      "titulo": "Bonos"
+     },
+     {
+      "id": "P1_S3",
+      "titulo": "Descuentos raros"
+     },
+     {
+      "id": "P1_S4",
+      "titulo": "Llega tarde"
+     },
+     {
+      "id": "P1_SOTRO",
+      "titulo": "Otro / agregar detalle"
+     }
+    ]
+   }
+  },
+  {
+   "id": "P2",
+   "tema": "Pago",
+   "texto": "¿Le pagan completo su tiempo extra?",
+   "opciones": [
+    {
+     "id": "P2_1",
+     "titulo": "Sí, completo",
+     "dolor": 0
+    },
+    {
+     "id": "P2_2",
+     "titulo": "A veces falta",
+     "dolor": 1
+    },
+    {
+     "id": "P2_3",
+     "titulo": "No me lo pagan",
+     "dolor": 2
+    },
+    {
+     "id": "P2_4",
+     "titulo": "No hago tiempo extra",
+     "dolor": 0
+    },
+    {
+     "id": "P2_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "06:15, 40:17, 57:09",
+   "sensible": false
+  },
+  {
+   "id": "P3",
+   "tema": "Pago",
+   "texto": "¿Le pagan completos sus bonos?",
+   "opciones": [
+    {
+     "id": "P3_1",
+     "titulo": "Sí",
+     "dolor": 0
+    },
+    {
+     "id": "P3_2",
+     "titulo": "A veces no",
+     "dolor": 1
+    },
+    {
+     "id": "P3_3",
+     "titulo": "No",
+     "dolor": 2
+    },
+    {
+     "id": "P3_4",
+     "titulo": "No tengo bonos",
+     "dolor": 0
+    },
+    {
+     "id": "P3_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "34:12, 41:14",
+   "sensible": false
+  },
+  {
+   "id": "P4",
+   "tema": "Pago",
+   "texto": "¿Entiende los descuentos de su recibo de nómina?",
+   "opciones": [
+    {
+     "id": "P4_1",
+     "titulo": "Sí, todos",
+     "dolor": 0
+    },
+    {
+     "id": "P4_2",
+     "titulo": "Algunos no",
+     "dolor": 1
+    },
+    {
+     "id": "P4_3",
+     "titulo": "No los entiendo",
+     "dolor": 2
+    },
+    {
+     "id": "P4_4",
+     "titulo": "No me dan recibo",
+     "dolor": 2
+    },
+    {
+     "id": "P4_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "40:35, 40:39, 40:41",
+   "sensible": false
+  },
+  {
+   "id": "P5",
+   "tema": "Pago",
+   "texto": "¿Siente que su sueldo es justo por el trabajo que hace?",
+   "opciones": [
+    {
+     "id": "P5_1",
+     "titulo": "Sí",
+     "dolor": 0
+    },
+    {
+     "id": "P5_2",
+     "titulo": "Más o menos",
+     "dolor": 1
+    },
+    {
+     "id": "P5_3",
+     "titulo": "No",
+     "dolor": 2
+    },
+    {
+     "id": "P5_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "40:44, 40:54",
+   "sensible": false,
+   "seguimiento": {
+    "texto": "¿Por qué siente que no es justo?",
+    "min_dolor": 1,
+    "opciones": [
+     {
+      "id": "P5_S1",
+      "titulo": "Hago más que mi puesto"
+     },
+     {
+      "id": "P5_S2",
+      "titulo": "No alcanza para vivir"
+     },
+     {
+      "id": "P5_S3",
+      "titulo": "Otros ganan más"
+     },
+     {
+      "id": "P5_S4",
+      "titulo": "Muchas horas"
+     },
+     {
+      "id": "P5_SOTRO",
+      "titulo": "Otro / agregar detalle"
+     }
+    ]
+   }
+  },
+  {
+   "id": "P6",
+   "tema": "Pago",
+   "texto": "Si trabaja un día festivo, ¿se lo pagan como debe ser?",
+   "opciones": [
+    {
+     "id": "P6_1",
+     "titulo": "Sí",
+     "dolor": 0
+    },
+    {
+     "id": "P6_2",
+     "titulo": "A veces",
+     "dolor": 1
+    },
+    {
+     "id": "P6_3",
+     "titulo": "No me lo pagan",
+     "dolor": 2
+    },
+    {
+     "id": "P6_4",
+     "titulo": "No trabajo festivos",
+     "dolor": 0
+    },
+    {
+     "id": "P6_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "58:16, 58:20, 58:27",
+   "sensible": false
+  },
+  {
+   "id": "P7",
+   "tema": "Pago",
+   "texto": "¿Cómo le fue con su reparto de utilidades (PTU)?",
+   "opciones": [
+    {
+     "id": "P7_1",
+     "titulo": "Bien",
+     "dolor": 0
+    },
+    {
+     "id": "P7_2",
+     "titulo": "Me dieron muy poco",
+     "dolor": 2
+    },
+    {
+     "id": "P7_3",
+     "titulo": "No me dieron",
+     "dolor": 2
+    },
+    {
+     "id": "P7_4",
+     "titulo": "No sé qué es",
+     "dolor": 1
+    },
+    {
+     "id": "P7_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "41:03, 57:21",
+   "sensible": false
+  },
+  {
+   "id": "P8",
+   "tema": "Pago",
+   "texto": "¿Le dan su aguinaldo a tiempo y completo?",
+   "opciones": [
+    {
+     "id": "P8_1",
+     "titulo": "Sí",
+     "dolor": 0
+    },
+    {
+     "id": "P8_2",
+     "titulo": "Llega tarde",
+     "dolor": 2
+    },
+    {
+     "id": "P8_3",
+     "titulo": "Llega incompleto",
+     "dolor": 2
+    },
+    {
+     "id": "P8_4",
+     "titulo": "No me lo dan",
+     "dolor": 2
+    },
+    {
+     "id": "P8_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "41:33, 42:07, 57:00",
+   "sensible": false
+  },
+  {
+   "id": "V1",
+   "tema": "Prestaciones",
+   "texto": "¿Le dan sus vacaciones cuando las pide?",
+   "opciones": [
+    {
+     "id": "V1_1",
+     "titulo": "Sí",
+     "dolor": 0
+    },
+    {
+     "id": "V1_2",
+     "titulo": "A veces me las mueven",
+     "dolor": 1
+    },
+    {
+     "id": "V1_3",
+     "titulo": "Casi nunca",
+     "dolor": 2
+    },
+    {
+     "id": "V1_4",
+     "titulo": "Me las niegan",
+     "dolor": 2
+    },
+    {
+     "id": "V1_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "41:31, 45:15, 45:21, 45:35, 45:41",
+   "sensible": false,
+   "seguimiento": {
+    "texto": "¿Qué pasa cuando pide vacaciones?",
+    "min_dolor": 1,
+    "opciones": [
+     {
+      "id": "V1_S1",
+      "titulo": "Me cambian la fecha"
+     },
+     {
+      "id": "V1_S2",
+      "titulo": "Dicen que hay trabajo"
+     },
+     {
+      "id": "V1_S3",
+      "titulo": "Me las niegan"
+     },
+     {
+      "id": "V1_SOTRO",
+      "titulo": "Otro / agregar detalle"
+     }
+    ]
+   }
+  },
+  {
+   "id": "V2",
+   "tema": "Prestaciones",
+   "texto": "¿Le pagan su prima vacacional?",
+   "opciones": [
+    {
+     "id": "V2_1",
+     "titulo": "Sí",
+     "dolor": 0
+    },
+    {
+     "id": "V2_2",
+     "titulo": "Incompleta",
+     "dolor": 2
+    },
+    {
+     "id": "V2_3",
+     "titulo": "No",
+     "dolor": 2
+    },
+    {
+     "id": "V2_4",
+     "titulo": "No sé",
+     "dolor": 1
+    },
+    {
+     "id": "V2_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "41:40",
+   "sensible": false
+  },
+  {
+   "id": "V3",
+   "tema": "Prestaciones",
+   "texto": "¿Le dan su uniforme, bata o equipo de protección cuando toca?",
+   "opciones": [
+    {
+     "id": "V3_1",
+     "titulo": "Sí, a tiempo",
+     "dolor": 0
+    },
+    {
+     "id": "V3_2",
+     "titulo": "Me lo dan tarde",
+     "dolor": 1
+    },
+    {
+     "id": "V3_3",
+     "titulo": "Me lo dan incompleto",
+     "dolor": 2
+    },
+    {
+     "id": "V3_4",
+     "titulo": "No me lo dan",
+     "dolor": 2
+    },
+    {
+     "id": "V3_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "46:37, 46:45, 47:28, 47:33, 48:13",
+   "sensible": false
+  },
+  {
+   "id": "V4",
+   "tema": "Prestaciones",
+   "texto": "¿Le dieron de alta en el IMSS desde su primer día?",
+   "opciones": [
+    {
+     "id": "V4_1",
+     "titulo": "Sí",
+     "dolor": 0
+    },
+    {
+     "id": "V4_2",
+     "titulo": "Tardaron",
+     "dolor": 2
+    },
+    {
+     "id": "V4_3",
+     "titulo": "No me dieron de alta",
+     "dolor": 2
+    },
+    {
+     "id": "V4_4",
+     "titulo": "No sé",
+     "dolor": 1
+    },
+    {
+     "id": "V4_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "59:42, 01:00:28",
+   "sensible": false
+  },
+  {
+   "id": "K1",
+   "tema": "Categoría",
+   "texto": "¿Está de acuerdo con su puesto o categoría y lo que le pagan por él?",
+   "opciones": [
+    {
+     "id": "K1_1",
+     "titulo": "Sí",
+     "dolor": 0
+    },
+    {
+     "id": "K1_2",
+     "titulo": "Hago más de lo que pagan",
+     "dolor": 2
+    },
+    {
+     "id": "K1_3",
+     "titulo": "No sé mi categoría",
+     "dolor": 1
+    },
+    {
+     "id": "K1_4",
+     "titulo": "No",
+     "dolor": 2
+    },
+    {
+     "id": "K1_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "34:15, 59:51, 01:00:11",
+   "sensible": false
+  },
+  {
+   "id": "R1",
+   "tema": "Trato y RH",
+   "texto": "Cuando necesita algo, ¿Recursos Humanos le atiende?",
+   "opciones": [
+    {
+     "id": "R1_1",
+     "titulo": "Siempre",
+     "dolor": 0
+    },
+    {
+     "id": "R1_2",
+     "titulo": "A veces",
+     "dolor": 1
+    },
+    {
+     "id": "R1_3",
+     "titulo": "Nunca",
+     "dolor": 2
+    },
+    {
+     "id": "R1_4",
+     "titulo": "No sé a quién ir",
+     "dolor": 1
+    },
+    {
+     "id": "R1_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "14:10, 43:14, 59:02, 59:23",
+   "sensible": false,
+   "seguimiento": {
+    "texto": "¿Qué pasa cuando va a Recursos Humanos?",
+    "min_dolor": 1,
+    "opciones": [
+     {
+      "id": "R1_S1",
+      "titulo": "No me reciben"
+     },
+     {
+      "id": "R1_S2",
+      "titulo": "No me resuelven"
+     },
+     {
+      "id": "R1_S3",
+      "titulo": "Me tratan mal"
+     },
+     {
+      "id": "R1_SOTRO",
+      "titulo": "Otro / agregar detalle"
+     }
+    ]
+   }
+  },
+  {
+   "id": "R2",
+   "tema": "Trato y RH",
+   "texto": "¿Su supervisor le trata con respeto?",
+   "opciones": [
+    {
+     "id": "R2_1",
+     "titulo": "Siempre",
+     "dolor": 0
+    },
+    {
+     "id": "R2_2",
+     "titulo": "Casi siempre",
+     "dolor": 0
+    },
+    {
+     "id": "R2_3",
+     "titulo": "A veces",
+     "dolor": 1
+    },
+    {
+     "id": "R2_4",
+     "titulo": "Casi nunca",
+     "dolor": 2
+    },
+    {
+     "id": "R2_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "33:41, 42:19, 44:08",
+   "sensible": true,
+   "seguimiento": {
+    "texto": "¿De qué forma le falta al respeto?",
+    "min_dolor": 1,
+    "opciones": [
+     {
+      "id": "R2_S1",
+      "titulo": "Gritos"
+     },
+     {
+      "id": "R2_S2",
+      "titulo": "Malas palabras"
+     },
+     {
+      "id": "R2_S3",
+      "titulo": "Favoritismo"
+     },
+     {
+      "id": "R2_S4",
+      "titulo": "Amenazas"
+     },
+     {
+      "id": "R2_SOTRO",
+      "titulo": "Otro / agregar detalle"
+     }
+    ]
+   }
+  },
+  {
+   "id": "R3",
+   "tema": "Trato y RH",
+   "texto": "¿Su supervisor usa gritos, amenazas o humillaciones para exigir trabajo?",
+   "opciones": [
+    {
+     "id": "R3_1",
+     "titulo": "Nunca",
+     "dolor": 0
+    },
+    {
+     "id": "R3_2",
+     "titulo": "Alguna vez",
+     "dolor": 1
+    },
+    {
+     "id": "R3_3",
+     "titulo": "Seguido",
+     "dolor": 2
+    },
+    {
+     "id": "R3_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "01:04:01",
+   "sensible": true
+  },
+  {
+   "id": "R4",
+   "tema": "Trato y RH",
+   "texto": "¿Hay algún jefe que abuse de su puesto o tenga favoritos?",
+   "opciones": [
+    {
+     "id": "R4_1",
+     "titulo": "No",
+     "dolor": 0
+    },
+    {
+     "id": "R4_2",
+     "titulo": "Sí, uno",
+     "dolor": 2
+    },
+    {
+     "id": "R4_3",
+     "titulo": "Sí, varios",
+     "dolor": 2
+    },
+    {
+     "id": "R4_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "44:01, 44:28, 01:03:39, 01:03:49",
+   "sensible": true
+  },
+  {
+   "id": "R5",
+   "tema": "Trato y RH",
+   "texto": "¿Le han amenazado con despido, cambio de turno o castigo por no aceptar algo injusto?",
+   "opciones": [
+    {
+     "id": "R5_1",
+     "titulo": "No",
+     "dolor": 0
+    },
+    {
+     "id": "R5_2",
+     "titulo": "Sí, una vez",
+     "dolor": 2
+    },
+    {
+     "id": "R5_3",
+     "titulo": "Sí, varias veces",
+     "dolor": 2
+    },
+    {
+     "id": "R5_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "01:03:19, 01:03:25",
+   "sensible": true
+  },
+  {
+   "id": "R6",
+   "tema": "Trato y RH",
+   "texto": "¿Siente confianza para pedir un permiso o poner una queja?",
+   "opciones": [
+    {
+     "id": "R6_1",
+     "titulo": "Sí",
+     "dolor": 0
+    },
+    {
+     "id": "R6_2",
+     "titulo": "Me da miedo",
+     "dolor": 2
+    },
+    {
+     "id": "R6_3",
+     "titulo": "Luego me lo cobran",
+     "dolor": 2
+    },
+    {
+     "id": "R6_OTRO",
+     "titulo": "Otro / agregar detalle",
+     "dolor": null
+    }
+   ],
+   "fuente_minuto": "42:26, 01:03:10, 01:03:28",
+   "sensible": true,
+   "seguimiento": {
+    "texto": "¿Qué es lo que más le preocupa?",
+    "min_dolor": 1,
+    "opciones": [
+     {
+      "id": "R6_S1",
+      "titulo": "Que me despidan"
+     },
+     {
+      "id": "R6_S2",
+      "titulo": "Que me cambien de turno"
+     },
+     {
+      "id": "R6_S3",
+      "titulo": "Que me nieguen permisos"
+     },
+     {
+      "id": "R6_SOTRO",
+      "titulo": "Otro / agregar detalle"
+     }
+    ]
+   }
+  }
+ ]
+}
