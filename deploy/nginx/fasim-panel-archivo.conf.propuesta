@@ -1,0 +1,24 @@
+# PROPUESTA (NO incluida en nginx) para el Archivo del panel. No hace falta para que funcione.
+#
+# Hoy: server fasim.com.mx tiene client_max_body_size 32m y el pool php-fpm "fasim"
+# upload_max_filesize=32M / post_max_size=32M. El Archivo limita a 25 MB por archivo y
+# sube un archivo por petición, así que funciona sin cambios.
+# Los documentos están en /var/lib/fasim-panel/archivo (fuera del docroot): nginx no puede
+# servirlos directo; sólo salen por /panel/archivo/descargar.php (con la clave del panel).
+#
+# Sólo si Sergio quiere archivos de más de 25 MB (p. ej. videos de evidencia, hasta 100 MB):
+# 1) en snippets/fasim-panel.conf, dentro de "location ^~ /panel/":
+#        location ^~ /panel/archivo/ {
+#            client_max_body_size 110m;
+#            location ~ \.php$ {
+#                auth_basic "FASIM confirmaciones";
+#                auth_basic_user_file /etc/nginx/fasim-confirmaciones.htpasswd;
+#                include snippets/fastcgi-php.conf;
+#                fastcgi_param SCRIPT_FILENAME $request_filename;
+#                fastcgi_read_timeout 300s;
+#                fastcgi_pass unix:/run/php/php7.4-fpm-fasim.sock;
+#            }
+#        }
+# 2) en /etc/php/7.4/fpm/pool.d/fasim.conf: upload_max_filesize=110M y post_max_size=110M
+# 3) en lib/archivo.php: FA_MAX_BYTES = 100 * 1024 * 1024
+# 4) nginx -t && systemctl reload nginx && systemctl reload php7.4-fpm

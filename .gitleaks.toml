@@ -1,0 +1,10 @@
+# El editor de presentaciones (pres.js) es un bundle minificado de producción.
+# gitleaks "generic-api-key" coincide con identificadores de geometría de formas
+# (keypoints.adj1 / shapType), no con secretos. Trufflehog no reporta nada ahí.
+title = "fasim"
+
+[allowlist]
+description = "Bundle minificado del editor de presentaciones (falsos positivos generic-api-key)"
+paths = [
+  '''panel/docroot/panel/assets/presentaciones/pres.js''',
+]

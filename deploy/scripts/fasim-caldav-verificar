@@ -1,0 +1,207 @@
+#!/bin/bash
+# Pruebas de CalDAV y del panel. No imprime contraseñas ni secretos.
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/sbin:/usr/bin:/bin
+ETC=/etc/fasim-caldav
+PASS_PANEL=$(tr -d '\n' < "$ETC/panel.secret")
+PASS_PRUEBA=$(tr -d '\n' < "$ETC/secrets/prueba")
+BASE_LOCAL=http://127.0.0.1:5232
+PUB=https://fasim.com.mx
+TZ=America/Monterrey
+STAMP=$(TZ=$TZ date +%Y%m%dT%H%M%S)
+UID_PANEL="fasim-sync-panel-${STAMP}@fasim.com.mx"
+UID_DAV="fasim-sync-caldav-${STAMP}@fasim.com.mx"
+DAY=$(TZ=$TZ date +%Y%m%d)
+# Evento a las 16:00 hora Monterrey del día de hoy, 1 hora
+ICS_PANEL="BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//FASIM//Prueba//ES
+BEGIN:VEVENT
+UID:${UID_PANEL}
+DTSTAMP:${STAMP}Z
+DTSTART;TZID=America/Monterrey:${DAY}T160000
+DTEND;TZID=America/Monterrey:${DAY}T170000
+SUMMARY:Prueba de sincronización (panel)
+DESCRIPTION:Evento de verificación. Se puede borrar.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Prueba
+TRIGGER:-PT15M
+END:VALARM
+END:VEVENT
+END:VCALENDAR"
+
+ICS_DAV="BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//FASIM//Prueba//ES
+BEGIN:VEVENT
+UID:${UID_DAV}
+DTSTAMP:${STAMP}Z
+DTSTART;TZID=America/Monterrey:${DAY}T180000
+DTEND;TZID=America/Monterrey:${DAY}T190000
+SUMMARY:Prueba de sincronización (CalDAV)
+DESCRIPTION:Evento de verificación. Se puede borrar.
+END:VEVENT
+END:VCALENDAR"
+
+ok=0; fail=0
+say() { printf '  %s\n' "$*"; }
+pass() { ok=$((ok+1)); say "OK  $*"; }
+bad() { fail=$((fail+1)); say "FALLO  $*"; }
+
+say "== servicios =="
+systemctl is-active --quiet radicale && pass "radicale activo" || bad "radicale inactivo"
+systemctl is-active --quiet nginx && pass "nginx activo" || bad "nginx inactivo"
+systemctl is-active --quiet fasim-bot && pass "fasim-bot activo" || bad "fasim-bot inactivo"
+code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8091/health || true)
+[ "$code" = 200 ] && pass "bot /health 200" || bad "bot /health $code"
+
+say "== HTTPS público =="
+code=$(curl -sk -o /dev/null -w '%{http_code}' "$PUB/caldav/" || true)
+[ "$code" = 401 ] && pass "GET /caldav/ pide autenticación (401)" || bad "GET /caldav/ HTTP $code (se esperaba 401)"
+code=$(curl -sk -o /dev/null -w '%{http_code}' -L --max-redirs 0 "$PUB/.well-known/caldav" || true)
+# 301
+[ "$code" = 301 ] || [ "$code" = 302 ] && pass "/.well-known/caldav redirige ($code)" || bad "/.well-known/caldav HTTP $code"
+
+say "== panel y sitio no rotos =="
+code=$(curl -sk -o /dev/null -w '%{http_code}' "$PUB/panel/" || true)
+[ "$code" = 401 ] && pass "GET /panel/ sigue pidiendo la clave del panel" || bad "GET /panel/ HTTP $code"
+code=$(curl -sk -o /dev/null -w '%{http_code}' "$PUB/" || true)
+[ "$code" = 200 ] && pass "portada fasim.com.mx 200" || bad "portada HTTP $code"
+
+auth() { # $1 user $2 pass $3 extra curl args...
+  local u="$1" p="$2"; shift 2
+  curl -sk --user "$u:$p" "$@"
+}
+
+say "== PROPFIND como usuario de prueba =="
+body=$(auth prueba "$PASS_PRUEBA" -s -X PROPFIND "$BASE_LOCAL/shared/" \
+  -H 'Depth: 1' -H 'Content-Type: application/xml' \
+  -d '<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:prop><D:displayname/><D:resourcetype/></D:prop></D:propfind>')
+echo "$body" | grep -q 'federacion' && pass "PROPFIND /shared/ ve Federación" || { bad "PROPFIND no listó federacion"; echo "$body" | head -c 400; echo; }
+
+say "== evento desde CalDAV (usuario prueba) =="
+code=$(auth prueba "$PASS_PRUEBA" -s -o /tmp/caldav-put-dav.out -w '%{http_code}' \
+  -X PUT "$BASE_LOCAL/shared/federacion/${UID_DAV}.ics" \
+  -H 'Content-Type: text/calendar; charset=utf-8' --data-binary "$ICS_DAV")
+[ "$code" = 201 ] || [ "$code" = 204 ] || [ "$code" = 200 ] && pass "PUT evento CalDAV HTTP $code" || bad "PUT CalDAV HTTP $code $(head -c 200 /tmp/caldav-put-dav.out)"
+
+say "== evento desde la cuenta del panel (como el PHP) =="
+# Usamos el mismo cliente PHP
+php -r '
+require "/var/www/fasim-panel/lib/calendario.php";
+$tz = fasim_cal_tz();
+$ini = new DateTimeImmutable("today 16:00", $tz);
+$fin = $ini->modify("+1 hour");
+$ev = fasim_cal_guardar([
+  "uid" => $argv[1],
+  "titulo" => "Prueba de sincronización (panel)",
+  "descripcion" => "Evento de verificación. Se puede borrar.",
+  "calendario" => "federacion",
+  "todo_el_dia" => false,
+  "inicio" => $ini->format("Y-m-d\TH:i"),
+  "fin" => $fin->format("Y-m-d\TH:i"),
+  "recordatorio" => 15,
+]);
+echo "uid=".$ev["uid"]." href=".$ev["href"]." rec=".($ev["recordatorio"]??"")."\n";
+' "$UID_PANEL"
+pass "PHP guardó el evento del panel"
+
+say "== REPORT: los dos eventos se ven por CalDAV =="
+rep=$(auth prueba "$PASS_PRUEBA" -s -X REPORT "$BASE_LOCAL/shared/federacion/" \
+  -H 'Depth: 1' -H 'Content-Type: application/xml' \
+  --data-binary '<?xml version="1.0"?><C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><C:calendar-data/></D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT"><C:time-range start="20200101T000000Z" end="20300101T000000Z"/></C:comp-filter></C:comp-filter></C:filter></C:calendar-query>')
+echo "$rep" | grep -q "Prueba de sincronización (panel)" && pass "REPORT ve el evento creado por el panel" || bad "REPORT no ve el evento del panel"
+echo "$rep" | grep -q "Prueba de sincronización (CalDAV)" && pass "REPORT ve el evento creado por CalDAV" || bad "REPORT no ve el evento CalDAV"
+echo "$rep" | grep -q "TRIGGER:-PT15M" && pass "el recordatorio de 15 minutos viajó en el ICS" || say "aviso: no se vio TRIGGER:-PT15M"
+
+say "== el panel (PHP) ve el evento que entró por CalDAV =="
+php -r '
+require "/var/www/fasim-panel/lib/calendario.php";
+$hoy = (new DateTimeImmutable("now", fasim_cal_tz()))->format("Y-m-d");
+$evs = fasim_cal_eventos($hoy, $hoy);
+$titulos = array_map(function($e){return $e["titulo"];}, $evs);
+echo "n=".count($evs)."\n";
+if (!in_array("Prueba de sincronización (CalDAV)", $titulos, true)) { fwrite(STDERR, "no está el de CalDAV\n"); exit(2); }
+if (!in_array("Prueba de sincronización (panel)", $titulos, true)) { fwrite(STDERR, "no está el del panel\n"); exit(2); }
+'
+pass "PHP listó ambos eventos"
+
+say "== usuario de solo lectura no puede escribir =="
+# Crear usuario temporal view, intentar PUT, borrar usuario
+if ! python3 -c "import json; u=json.load(open('/etc/fasim-caldav/usuarios.json')); import sys; sys.exit(0 if any(x.get('user')=='prueba_vista' for x in u.get('usuarios',[])) else 1)"; then
+  fasim-caldav-ctl add-user prueba_vista "Prueba solo ver" view >/dev/null
+  TMPV=1
+else
+  TMPV=0
+fi
+PASS_VISTA=$(tr -d '\n' < "$ETC/secrets/prueba_vista")
+# consumir once para que no quede
+fasim-caldav-ctl once prueba_vista >/dev/null 2>&1 || true
+code=$(auth prueba_vista "$PASS_VISTA" -s -o /tmp/caldav-put-view.out -w '%{http_code}' \
+  -X PUT "$BASE_LOCAL/shared/federacion/fasim-no-debe.ics" \
+  -H 'Content-Type: text/calendar; charset=utf-8' --data-binary "$ICS_DAV")
+# 403 esperado
+if [ "$code" = 403 ] || [ "$code" = 401 ] || [ "$code" = 404 ]; then
+  pass "usuario solo-ver no puede crear eventos (HTTP $code)"
+else
+  bad "usuario solo-ver pudo escribir? HTTP $code"
+  # limpiar si sí se creó
+  auth fasim-panel "$PASS_PANEL" -s -o /dev/null -X DELETE "$BASE_LOCAL/shared/federacion/fasim-no-debe.ics" || true
+fi
+# sí puede leer
+code=$(auth prueba_vista "$PASS_VISTA" -s -o /dev/null -w '%{http_code}' -X PROPFIND "$BASE_LOCAL/shared/federacion/" -H 'Depth: 1' -H 'Content-Type: application/xml' -d '<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:prop><D:displayname/></D:prop></D:propfind>')
+[ "$code" = 207 ] || [ "$code" = 200 ] && pass "usuario solo-ver sí puede leer (HTTP $code)" || bad "usuario solo-ver no leyó HTTP $code"
+
+say "== perfil .mobileconfig =="
+OUT=/root/fasim-caldav-pruebas
+mkdir -p "$OUT"
+chmod 700 "$OUT"
+fasim-caldav-ctl mobileconfig prueba > "$OUT/prueba.mobileconfig"
+python3 - "$OUT/prueba.mobileconfig" <<'PY'
+import sys, plistlib, re
+raw = open(sys.argv[1], "rb").read()
+# plistlib acepta XML plist
+data = plistlib.loads(raw)
+assert data.get("PayloadType") == "Configuration", data.get("PayloadType")
+content = data.get("PayloadContent") or []
+assert content, "sin PayloadContent"
+acc = content[0]
+assert acc.get("PayloadType") == "com.apple.caldav.account"
+assert acc.get("CalDAVHostName") == "fasim.com.mx"
+assert acc.get("CalDAVUseSSL") is True
+assert int(acc.get("CalDAVPort")) == 443
+assert acc.get("CalDAVPrincipalURL") == "https://fasim.com.mx/caldav/shared/"
+assert acc.get("CalDAVUsername") == "prueba"
+pw = acc.get("CalDAVPassword") or ""
+assert len(pw) >= 16, "contraseña ausente o corta"
+# no imprimir la contraseña
+print("plist_ok host=fasim.com.mx port=443 ssl=1 principal=/caldav/shared/ user=prueba pass_len=%d" % len(pw))
+PY
+pass "perfil .mobileconfig bien formado"
+# no dejar el perfil con contraseña en un sitio copiable
+rm -f "$OUT/prueba.mobileconfig"
+
+say "== PHP de las páginas del calendario =="
+php -l /var/www/fasim-panel/lib/calendario.php >/dev/null && pass "calendario.php"
+php -l /var/www/fasim-panel/docroot/panel/calendario/index.php >/dev/null && pass "calendario/index.php"
+php -l /var/www/fasim-panel/docroot/panel/calendario/api.php >/dev/null && pass "calendario/api.php"
+php -l /var/www/fasim-panel/docroot/panel/calendario/perfil.php >/dev/null && pass "calendario/perfil.php"
+
+# Limpieza de eventos de prueba (después de que el instalador tome capturas, se puede llamar con --keep)
+if [ "${1:-}" != "--keep" ]; then
+  auth fasim-panel "$PASS_PANEL" -s -o /dev/null -X DELETE "$BASE_LOCAL/shared/federacion/${UID_PANEL}.ics" || true
+  auth fasim-panel "$PASS_PANEL" -s -o /dev/null -X DELETE "$BASE_LOCAL/shared/federacion/${UID_DAV}.ics" || true
+  say "eventos de prueba borrados"
+else
+  say "se dejaron los eventos de prueba (--keep)"
+  # exportar uids para el instalador
+  echo "$UID_PANEL" > /tmp/fasim-cal-uid-panel
+  echo "$UID_DAV" > /tmp/fasim-cal-uid-dav
+fi
+
+# no dejar variables en ps: nada más que hacer
+unset PASS_PANEL PASS_PRUEBA PASS_VISTA
+
+say "== resumen: $ok ok, $fail fallos =="
+[ "$fail" = 0 ]

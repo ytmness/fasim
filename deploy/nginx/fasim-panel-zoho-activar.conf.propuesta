@@ -1,0 +1,8 @@
+# PROPUESTA (NO incluida en nginx). Para cuando Sergio apruebe:
+# dentro de "location ^~ /panel/" (y su bloque .php) de snippets/fasim-panel.conf agregar:
+#     satisfy any;
+#     auth_request /panel-login/verificar.php;
+#     error_page 401 = @fasim_panel_login;   # opcional: mandar al login bonito en vez del popup
+# y a nivel server:
+#     location @fasim_panel_login { return 302 /panel-login/; }
+# Así entra quien tenga sesión Zoho válida O la contraseña actual (htpasswd). Nada se borra.
