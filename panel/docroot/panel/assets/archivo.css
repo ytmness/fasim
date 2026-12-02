@@ -193,14 +193,54 @@ html[data-lateral="0"] .fd-side{display:none}
 .fd-form input:focus{outline:none;border-color:var(--fd-azul)}
 .fd-dlg-f{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 .fd-dlg .btn.peligro{background:#c62828;color:#fff}
-.fa-pend-emp{border-top:1px solid var(--linea);padding:12px 0 6px}
-.fa-pend-emp:first-child{border-top:0;padding-top:0}
-.fa-pend-head h3{margin:0;font-size:16px}
+.fa-pend{display:flex;flex-direction:column;gap:16px}
+.fa-pend-leyenda{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0;padding:10px 12px;border-radius:10px;background:#f6f7f8;color:var(--gris);font:600 12px/1.2 var(--sans)}
+.fa-luz{display:inline-block;width:10px;height:10px;border-radius:50%;flex:0 0 auto;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.fa-luz.verde{background:#22a45a}
+.fa-luz.amarillo{background:#e3a008}
+.fa-luz.rojo{background:#d64545}
+.fa-pend-emp{border:1px solid var(--linea);border-radius:12px;padding:14px 14px 10px;background:#fff}
+.fa-pend-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px 18px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--linea)}
+.fa-pend-title{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.fa-pend-title .fa-luz{margin-top:6px;width:12px;height:12px}
+.fa-pend-head h3{margin:0;font-size:17px;line-height:1.25}
 .fa-pend-head h3 a:hover{color:var(--fd-azul)}
-.fa-pend-head .desc{margin:2px 0 8px}
-.fa-pend-head .desc b{color:var(--tinta)}
+.fa-pend-titular{margin:3px 0 0;color:var(--gris);font-size:12.5px}
+.fa-pend-kpis{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.fa-pend-kpis li{display:flex;flex-direction:column;gap:2px;min-width:88px;padding:8px 10px;border-radius:8px;background:#f6f7f8;border:1px solid #ececeb}
+.fa-pend-kpis strong{font:700 16px/1 var(--sans);color:var(--tinta)}
+.fa-pend-kpis span{font:600 11px/1.2 var(--sans);color:var(--gris)}
+.fa-pend-kpis li.malo{background:#fdeeee;border-color:#f3c6c6}
+.fa-pend-kpis li.malo strong{color:#b42318}
+.fa-pend-kpis li.bien{background:#eaf7ef;border-color:#c6e6d1}
+.fa-pend-kpis li.bien strong{color:#16653a}
+.fa-pend-sec{margin:0 0 12px}
+.fa-pend-sec h4{margin:0 0 8px;font:700 12px/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--gris)}
+.fa-pend-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.fa-pend-list.nested{margin:6px 0 0 22px}
+.fa-pend-row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;border:1px solid transparent;background:#fafafa;color:var(--tinta);text-decoration:none}
+.fa-pend-row:hover{border-color:var(--linea);background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.03)}
+.fa-pend-row.verde{background:#f1faf4}
+.fa-pend-row.amarillo{background:#fff8e8}
+.fa-pend-row.rojo{background:#fff6f6}
+.fa-pend-nombre{font:600 13.5px/1.25 var(--sans);min-width:0}
+.fa-pend-estado{font:700 11.5px/1.2 var(--sans);white-space:nowrap;color:var(--gris)}
+.fa-pend-row.verde .fa-pend-estado{color:#16653a}
+.fa-pend-row.amarillo .fa-pend-estado{color:#9a6b00}
+.fa-pend-row.rojo .fa-pend-estado{color:#b42318}
+.fa-pend-anio{margin:0 0 10px;padding:8px;border-radius:10px;background:#f7f8f9;border:1px solid #ececeb}
+.fa-pend-anio-h{display:flex;align-items:center;gap:10px;padding:4px 4px 6px;color:var(--tinta);text-decoration:none;font:600 13px/1.2 var(--sans)}
+.fa-pend-anio-h strong{font-size:16px;min-width:48px}
+.fa-pend-anio-h span{color:var(--gris);font-weight:600;font-size:12.5px}
+.fa-pend-anio-h:hover strong{color:var(--fd-azul)}
+.fa-pend-vacio{margin:0 0 2px 22px;color:var(--gris);font:600 12.5px/1.3 var(--sans)}
 .fa-planta h4{margin:0 0 6px;font-size:14px}
 .fa-planta{border-top:0;padding-top:4px}
+@media (max-width:640px){
+  .fa-pend-row{grid-template-columns:14px minmax(0,1fr);gap:8px}
+  .fa-pend-estado{grid-column:2;justify-self:start}
+  .fa-pend-kpis li{min-width:72px}
+}
 
 /* Lista */
 html[data-vista="lista"] .fd-items{display:block}

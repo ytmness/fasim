@@ -271,7 +271,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 <title><?= fa_h($titulo) ?> · Archivo · Panel FASIM</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="/panel/assets/panel.css?v=20261124s">
-<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261201m">
+<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261202p">
 <script>try{var v=localStorage.getItem('fa_vista');if(v==='lista'||v==='iconos')document.documentElement.setAttribute('data-vista',v);var s=localStorage.getItem('fa_lateral');if(s==='0')document.documentElement.setAttribute('data-lateral','0');}catch(e){}</script>
 </head>
 <body data-token="<?= fa_h($token) ?>" data-max="<?= FA_MAX_BYTES ?>" data-puede="<?= $puede ? '1' : '0' ?>" data-admin="<?= $yo['admin'] ? '1' : '0' ?>" data-nivel="<?= fa_h($nivel) ?>" data-padre="<?= fa_h($padreUrl) ?>" data-titular="<?= fa_h($titNombre($titular)) ?>" data-e="<?= fa_h($E) ?>" data-c="<?= fa_h($C) ?>">
@@ -626,43 +626,119 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 <!-- Pendientes -->
 <dialog class="fd-dlg wide" id="dlgPend">
   <div class="fd-dlg-h"><h2>¿Qué falta por subir?</h2><button type="button" class="fd-x" data-cerrar aria-label="Cerrar">×</button></div>
-  <div class="fd-dlg-b">
-  <?php $pendEmps = $emp ? [$emp] : $arbol;
-  foreach ($pendEmps as $x): fa_preparar_empresa($x['slug']); $r = fa_resumen_empresa($x); $tx = fa_titular($x['slug']); $xs = $x['slug']; ?>
-    <div class="fa-pend-emp">
-      <div class="fa-pend-head">
-        <h3><a href="<?= fa_h(fa_curl($xs)) ?>"><?= fa_h($x['nombre']) ?></a></h3>
-        <p class="desc"><?= (int)$r['archivos'] ?> <?= (int)$r['archivos'] === 1 ? 'documento' : 'documentos' ?> · <?= (int)$r['tramites'] ?> <?= (int)$r['tramites'] === 1 ? 'trámite' : 'trámites' ?> · <b><?= (int)$r['rojos'] ?></b> <?= (int)$r['rojos'] === 1 ? 'requisito falta' : 'requisitos faltan' ?><?= $tx ? ' · titular: ' . fa_h($titNombre($tx)) : ' · sin titular' ?></p>
-      </div>
-      <div class="fa-chips">
-        <?php foreach ($r['secciones'] as $s): if ($s['c'] === '2-contratos') continue; ?>
-          <a class="fa-chip <?= $s['n'] ? 'ok' : 'vacia' ?>" href="<?= fa_h(fa_curl($xs, $s['c'])) ?>"><span><?= fa_h($secs[$s['c']]['corto']) ?></span><b><?= $s['n'] ? (int)$s['n'] : 'vacía' ?></b></a>
-        <?php endforeach; ?>
-      </div>
-      <div class="fa-planta">
-        <h4>Antecedentes de registro</h4>
-        <div class="fa-chips">
-          <?php foreach ($r['antecedentes'] as $s): ?><a class="fa-chip <?= $s['n'] ? 'ok' : 'vacia' ?>" href="<?= fa_h(fa_curl($xs, $s['c'])) ?>"><span><?= fa_h($s['nombre']) ?></span><b><?= $s['n'] ? (int)$s['n'] : 'vacía' ?></b></a><?php endforeach; ?>
+  <div class="fd-dlg-b fa-pend">
+  <p class="fa-pend-leyenda" aria-label="Leyenda del semáforo">
+    <span class="fa-luz verde" aria-hidden="true"></span> Listo
+    <span class="fa-luz amarillo" aria-hidden="true"></span> En progreso
+    <span class="fa-luz rojo" aria-hidden="true"></span> Falta o vacío
+  </p>
+  <?php
+  $pendEmps = $emp ? [$emp] : $arbol;
+  foreach ($pendEmps as $x):
+    fa_preparar_empresa($x['slug']);
+    $r = fa_resumen_empresa($x);
+    $tx = fa_titular($x['slug']);
+    $xs = $x['slug'];
+    $nDocs = (int)$r['archivos'];
+    $nTram = (int)$r['tramites'];
+    $nRojos = (int)$r['rojos'];
+    $nVerdes = (int)$r['verdes'];
+    $estadoEmp = $nRojos > 0 ? ($nVerdes > 0 || $nDocs > 0 ? 'amarillo' : 'rojo') : ($nDocs > 0 || $nTram > 0 ? 'verde' : 'rojo');
+    $estadoEmpTxt = $estadoEmp === 'verde' ? 'Al día' : ($estadoEmp === 'amarillo' ? 'Hay pendientes' : 'Sin documentos');
+  ?>
+    <article class="fa-pend-emp">
+      <header class="fa-pend-head">
+        <div class="fa-pend-title">
+          <span class="fa-luz <?= fa_h($estadoEmp) ?>" title="<?= fa_h($estadoEmpTxt) ?>" aria-hidden="true"></span>
+          <div>
+            <h3><a href="<?= fa_h(fa_curl($xs)) ?>"><?= fa_h($x['nombre']) ?></a></h3>
+            <p class="fa-pend-titular"><?= $tx ? 'Titular: ' . fa_h($titNombre($tx)) : 'Sin titular asignado' ?></p>
+          </div>
         </div>
-      </div>
-      <div class="fa-planta">
+        <ul class="fa-pend-kpis">
+          <li><strong><?= $nDocs ?></strong><span><?= $nDocs === 1 ? 'documento' : 'documentos' ?></span></li>
+          <li><strong><?= $nTram ?></strong><span><?= $nTram === 1 ? 'trámite' : 'trámites' ?></span></li>
+          <li class="<?= $nRojos ? 'malo' : 'bien' ?>"><strong><?= $nRojos ?></strong><span><?= $nRojos === 1 ? 'requisito falta' : 'requisitos faltan' ?></span></li>
+        </ul>
+      </header>
+
+      <section class="fa-pend-sec">
+        <h4>Carpetas generales</h4>
+        <ul class="fa-pend-list">
+          <?php foreach ($r['secciones'] as $s): if ($s['c'] === '2-contratos') continue;
+            $luz = $s['n'] ? 'verde' : 'rojo';
+            $txt = $s['n'] ? ((int)$s['n'] === 1 ? '1 documento' : (int)$s['n'] . ' documentos') : 'Vacía';
+          ?>
+            <li>
+              <a class="fa-pend-row <?= $luz ?>" href="<?= fa_h(fa_curl($xs, $s['c'])) ?>">
+                <span class="fa-luz <?= $luz ?>" aria-hidden="true"></span>
+                <span class="fa-pend-nombre"><?= fa_h($secs[$s['c']]['corto']) ?></span>
+                <span class="fa-pend-estado"><?= fa_h($txt) ?></span>
+              </a>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      </section>
+
+      <section class="fa-pend-sec">
+        <h4>Antecedentes de registro</h4>
+        <ul class="fa-pend-list">
+          <?php foreach ($r['antecedentes'] as $s):
+            $luz = $s['n'] ? 'verde' : 'rojo';
+            $txt = $s['n'] ? ((int)$s['n'] === 1 ? '1 documento' : (int)$s['n'] . ' documentos') : 'Vacía';
+          ?>
+            <li>
+              <a class="fa-pend-row <?= $luz ?>" href="<?= fa_h(fa_curl($xs, $s['c'])) ?>">
+                <span class="fa-luz <?= $luz ?>" aria-hidden="true"></span>
+                <span class="fa-pend-nombre"><?= fa_h($s['nombre']) ?></span>
+                <span class="fa-pend-estado"><?= fa_h($txt) ?></span>
+              </a>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      </section>
+
+      <section class="fa-pend-sec">
         <h4>Contratos / Revisiones</h4>
-        <?php foreach ($r['anios'] as $ra): ?>
-          <div class="fa-anio-fila">
-            <a class="fa-anio" href="<?= fa_h(fa_curl($xs, '2-contratos/' . $ra['anio'])) ?>"><?= (int)$ra['anio'] ?><small><?= count($ra['tramites']) === 1 ? '1 trámite' : count($ra['tramites']) . ' trámites' ?></small></a>
-            <div class="fa-chips">
-              <?php foreach ($ra['tramites'] as $tr): ?>
-                <a class="fa-chip <?= $tr['rojo'] ? 'vacia' : 'ok' ?>" href="<?= fa_h(fa_curl($xs, $tr['c'])) ?>" title="<?= (int)$tr['verde'] ?> subidos · <?= (int)$tr['rojo'] ?> faltan · <?= (int)$tr['gris'] ?> no aplica"><span><?= fa_h($tr['titulo']) ?></span><b><?= $tr['rojo'] ? (int)$tr['rojo'] . ((int)$tr['rojo'] === 1 ? ' falta' : ' faltan') : 'completo' ?></b></a>
-              <?php endforeach; ?>
-              <?php if (!$ra['tramites']): ?><span class="desc small">Sin trámites</span><?php endif; ?>
-            </div>
+        <?php foreach ($r['anios'] as $ra):
+          $nT = count($ra['tramites']);
+          $faltanAnio = 0; $okAnio = 0;
+          foreach ($ra['tramites'] as $tr) { if ($tr['rojo']) $faltanAnio++; else $okAnio++; }
+          $luzAnio = !$nT ? 'rojo' : ($faltanAnio ? ($okAnio ? 'amarillo' : 'rojo') : 'verde');
+        ?>
+          <div class="fa-pend-anio">
+            <a class="fa-pend-anio-h" href="<?= fa_h(fa_curl($xs, '2-contratos/' . $ra['anio'])) ?>">
+              <span class="fa-luz <?= $luzAnio ?>" aria-hidden="true"></span>
+              <strong><?= (int)$ra['anio'] ?></strong>
+              <span><?= $nT === 1 ? '1 trámite' : $nT . ' trámites' ?><?= $faltanAnio ? ' · ' . $faltanAnio . ' con requisitos pendientes' : ($nT ? ' · todos completos' : '') ?></span>
+            </a>
+            <?php if ($nT): ?>
+              <ul class="fa-pend-list nested">
+                <?php foreach ($ra['tramites'] as $tr):
+                  $vr = (int)$tr['verde']; $rj = (int)$tr['rojo']; $gr = (int)$tr['gris'];
+                  if ($rj === 0) { $luz = 'verde'; $txt = 'Completo'; }
+                  elseif ($vr > 0) { $luz = 'amarillo'; $txt = 'En progreso · ' . $rj . ($rj === 1 ? ' falta' : ' faltan'); }
+                  else { $luz = 'rojo'; $txt = $rj . ($rj === 1 ? ' requisito falta' : ' requisitos faltan'); }
+                  $tip = $vr . ' subidos · ' . $rj . ' faltan · ' . $gr . ' no aplica';
+                ?>
+                  <li>
+                    <a class="fa-pend-row <?= $luz ?>" href="<?= fa_h(fa_curl($xs, $tr['c'])) ?>" title="<?= fa_h($tip) ?>">
+                      <span class="fa-luz <?= $luz ?>" aria-hidden="true"></span>
+                      <span class="fa-pend-nombre"><?= fa_h($tr['titulo']) ?></span>
+                      <span class="fa-pend-estado"><?= fa_h($txt) ?></span>
+                    </a>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            <?php else: ?>
+              <p class="fa-pend-vacio">Sin trámites registrados este año</p>
+            <?php endif; ?>
           </div>
         <?php endforeach; ?>
-      </div>
-    </div>
+      </section>
+    </article>
   <?php endforeach; ?>
   <?php if (!$pendEmps): ?><p class="desc">Todavía no hay empresas.</p><?php endif; ?>
-  <p class="desc small"><span class="fa-chip ok mini"><b>n</b></span> documentos o trámite completo · <span class="fa-chip vacia mini"><b>vacía</b></span> nadie ha subido nada o faltan requisitos</p>
   </div>
 </dialog>
 
