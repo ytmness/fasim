@@ -271,7 +271,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 <title><?= fa_h($titulo) ?> · Archivo · Panel FASIM</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="/panel/assets/panel.css?v=20261124s">
-<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261202q">
+<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261202r">
 <script>try{var v=localStorage.getItem('fa_vista');if(v==='lista'||v==='iconos')document.documentElement.setAttribute('data-vista',v);var s=localStorage.getItem('fa_lateral');if(s==='0')document.documentElement.setAttribute('data-lateral','0');}catch(e){}</script>
 </head>
 <body data-token="<?= fa_h($token) ?>" data-max="<?= FA_MAX_BYTES ?>" data-puede="<?= $puede ? '1' : '0' ?>" data-admin="<?= $yo['admin'] ? '1' : '0' ?>" data-nivel="<?= fa_h($nivel) ?>" data-padre="<?= fa_h($padreUrl) ?>" data-titular="<?= fa_h($titNombre($titular)) ?>" data-e="<?= fa_h($E) ?>" data-c="<?= fa_h($C) ?>">
@@ -413,7 +413,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 <?php endif; ?>
 
 <?php if ($ck !== null): $t = $nodo['tramite']; $tcc = $nodo['tramite_c']; $votacion = fa_tipo_lleva_votacion((string)$t['tipo']); ?>
-            <div class="fa-ck" id="faCk" data-tramite-c="<?= fa_h($tcc) ?>">
+            <div class="fa-ck" id="faCk" data-tramite-c="<?= fa_h($tcc) ?>" data-tipo-tramite="<?= fa_h((string)$t['tipo']) ?>">
               <div class="fa-ck-h">
                 <div>
                   <h2>Requisitos · <?= fa_h(fa_tramite_titulo($t)) ?> <?= (int)$t['anio'] ?></h2>
@@ -421,7 +421,10 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
                   <p class="desc small"><?= $votacion ? 'Este tipo de trámite lleva votación (fotos, padrón y actas).' : 'Este tipo de trámite no lleva votación: no pide fotos, padrón ni actas.' ?>
                     <span class="fa-ck-res"><i class="v"><?= (int)$ck['verde'] ?> <?= (int)$ck['verde'] === 1 ? 'subido' : 'subidos' ?></i> <i class="r"><?= (int)$ck['rojo'] ?> <?= (int)$ck['rojo'] === 1 ? 'falta' : 'faltan' ?></i> <i class="g"><?= (int)$ck['gris'] ?> no aplica</i></span></p>
                 </div>
-                <?php if ($yo['admin']): ?><a class="btn btn-ghost" href="<?= fa_h(fa_url(['vista' => 'checklists'])) ?>">Editar requisitos</a><?php endif; ?>
+                <div class="fa-ck-h-acc">
+                  <?php if ($puede): ?><button type="button" class="btn btn-ghost" id="faAsisCkBtn">Preguntar qué aplica…</button><?php endif; ?>
+                  <?php if ($yo['admin']): ?><a class="btn btn-ghost" href="<?= fa_h(fa_url(['vista' => 'checklists'])) ?>">Editar requisitos</a><?php endif; ?>
+                </div>
               </div>
               <ul class="fa-ck-l">
               <?php foreach ($ck['filas'] as $q): $carpC = $tcc . '/' . $q['carpeta']; $esC = ($q['tipo'] ?? 'archivo') === 'contacto'; $dat = is_array($q['datos'] ?? null) ? $q['datos'] : ['nombre'=>'','correo'=>'','telefono'=>'']; ?>
@@ -623,6 +626,18 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 <!-- Menú contextual -->
 <div class="fd-menu" id="fdMenu" role="menu" hidden></div>
 
+<!-- Asistente: ¿aplica este requisito? -->
+<dialog class="fd-dlg" id="dlgAsistente">
+  <div class="fd-dlg-h"><h2 id="faAsisT">Asistente</h2><button type="button" class="fd-x" data-cerrar aria-label="Cerrar">×</button></div>
+  <div class="fd-dlg-b">
+    <p class="fa-asis-paso" id="faAsisPaso"></p>
+    <p class="desc" id="faAsisTxt"></p>
+    <p class="fa-asis-nombre" id="faAsisNom" hidden></p>
+    <label class="fa-asis-campo" id="faAsisCampo" hidden></label>
+    <div class="fd-dlg-f fa-asis-acc" id="faAsisAcc"></div>
+  </div>
+</dialog>
+
 <!-- Pendientes -->
 <dialog class="fd-dlg wide" id="dlgPend">
   <div class="fd-dlg-h"><h2>¿Qué falta por subir?</h2><button type="button" class="fd-x" data-cerrar aria-label="Cerrar">×</button></div>
@@ -816,8 +831,10 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 
 <?php fasim_panel_shell_close(); ?>
 <div class="toast" id="toast"></div>
-<script src="/panel/assets/archivo.js?v=20261201m"></script>
+<script src="/panel/assets/archivo.js?v=20261202r"></script>
 <?php fasim_panel_sidebar_script(); ?>
 <script type="application/json" id="fdMasJson"><?= json_encode($accionesEmpresa, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+<script type="application/json" id="faTiposTramiteJson"><?= json_encode($tiposT, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+<script type="application/json" id="faAnioActualJson"><?= (int)$anioActual ?></script>
 </body>
 </html>

@@ -193,6 +193,13 @@ html[data-lateral="0"] .fd-side{display:none}
 .fd-form input:focus{outline:none;border-color:var(--fd-azul)}
 .fd-dlg-f{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 .fd-dlg .btn.peligro{background:#c62828;color:#fff}
+.fa-ck-h-acc{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fa-asis-paso{margin:0 0 6px;font:700 11px/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--gris)}
+.fa-asis-nombre{margin:8px 0 14px;padding:12px 14px;border-radius:10px;background:#f6f7f8;border:1px solid var(--linea);font:700 15px/1.35 var(--sans);color:var(--tinta)}
+.fa-asis-campo{display:flex;flex-direction:column;gap:4px;font:600 12px/1.2 var(--sans);color:var(--gris);margin:0 0 12px}
+.fa-asis-campo select,.fa-asis-campo input{font:500 14px/1.2 var(--sans);padding:9px 10px;border:1.5px solid var(--linea);border-radius:6px;background:#fff;color:var(--tinta)}
+.fa-asis-acc{justify-content:flex-start;flex-wrap:wrap;gap:8px;margin-top:4px}
+.fa-asis-acc .btn{min-width:0}
 .fa-pend{display:flex;flex-direction:column;gap:16px}
 .fa-pend-leyenda{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0;padding:10px 12px;border-radius:10px;background:#f6f7f8;color:var(--gris);font:600 12px/1.2 var(--sans)}
 .fa-luz{display:inline-block;width:10px;height:10px;border-radius:50%;flex:0 0 auto;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}

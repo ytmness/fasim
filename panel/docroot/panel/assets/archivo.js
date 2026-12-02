@@ -79,15 +79,236 @@
     });
   }
 
+  /* ---------- Asistente: ¿aplica esto ahorita? ---------- */
+  function tiposTramiteMap() {
+    try { return JSON.parse(($('#faTiposTramiteJson') || {}).textContent || '{}'); } catch (e) { return {}; }
+  }
+  function anioActualNum() {
+    try { return parseInt(($('#faAnioActualJson') || {}).textContent || '0', 10) || new Date().getFullYear(); } catch (e) { return new Date().getFullYear(); }
+  }
+  function fetchChecklists() {
+    return fetch(API + '?accion=checklists', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j.ok) throw new Error(j.error || 'No se pudieron cargar los requisitos'); return j.checklists; });
+  }
+  function asistentePaso(o) {
+    return new Promise(function (resolve) {
+      var d = $('#dlgAsistente');
+      if (!d || !d.showModal) {
+        if (o.botones && o.botones.length) {
+          var labels = o.botones.map(function (b, i) { return (i + 1) + ') ' + b.label; }).join('\n');
+          var r = window.prompt((o.titulo || '') + '\n' + (o.texto || '') + (o.nombre ? '\n\n' + o.nombre : '') + '\n\n' + labels, '1');
+          var idx = (parseInt(r, 10) || 1) - 1;
+          resolve(o.botones[idx] ? o.botones[idx].valor : null);
+        } else resolve(confirm((o.titulo || '') + '\n' + (o.texto || '')) ? 'ok' : null);
+        return;
+      }
+      var done = false;
+      function fin(v) { if (done) return; done = true; if (d.open) d.close(); resolve(v); }
+      $('#faAsisT').textContent = o.titulo || 'Asistente';
+      $('#faAsisPaso').textContent = o.paso || '';
+      $('#faAsisTxt').textContent = o.texto || '';
+      var nom = $('#faAsisNom');
+      if (o.nombre) { nom.hidden = false; nom.textContent = o.nombre; } else { nom.hidden = true; nom.textContent = ''; }
+      var campo = $('#faAsisCampo');
+      campo.hidden = true; campo.innerHTML = '';
+      var acc = $('#faAsisAcc');
+      acc.innerHTML = '';
+      (o.botones || [{ label: 'Continuar', valor: 'ok', primario: true }]).forEach(function (b) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn ' + (b.primario ? 'btn-rojo' : 'btn-ghost');
+        btn.textContent = b.label;
+        btn.addEventListener('click', function () {
+          if (o.campo === 'select') {
+            var sel = campo.querySelector('select');
+            fin({ boton: b.valor, valor: sel ? sel.value : '' });
+          } else if (o.campo === 'input') {
+            var inp = campo.querySelector('input');
+            var v = inp ? inp.value.trim() : '';
+            if (b.requiereValor && !v) { toast('Escribe un valor o elige otra opción.'); return; }
+            fin({ boton: b.valor, valor: v });
+          } else fin(b.valor);
+        });
+        acc.appendChild(btn);
+      });
+      if (o.campo === 'select' && o.opciones) {
+        campo.hidden = false;
+        var lab = document.createElement('span'); lab.textContent = o.campoLabel || 'Elige';
+        var sel = document.createElement('select');
+        o.opciones.forEach(function (op) {
+          var opt = document.createElement('option');
+          opt.value = op.value; opt.textContent = op.label;
+          if (op.value === o.valor) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        campo.appendChild(lab); campo.appendChild(sel);
+      }
+      if (o.campo === 'input') {
+        campo.hidden = false;
+        var lab2 = document.createElement('span'); lab2.textContent = o.campoLabel || 'Texto';
+        var inp = document.createElement('input');
+        inp.type = 'text'; inp.maxLength = o.max || 80; inp.value = o.valor || ''; inp.placeholder = o.placeholder || '';
+        campo.appendChild(lab2); campo.appendChild(inp);
+        setTimeout(function () { inp.focus(); }, 30);
+      }
+      d.onclose = function () { fin(null); };
+      d.showModal();
+    });
+  }
+  function marcarReqNa(e, c, req) {
+    var fd = new FormData();
+    fd.append('accion', 'checklist_marcar');
+    fd.append('e', e); fd.append('c', c);
+    fd.append('req', req); fd.append('op', 'na');
+    return post(fd);
+  }
+  function asistenteAplicaRequisitos(e, cTramite, tipo, opts) {
+    opts = opts || {};
+    return fetchChecklists().then(function (ck) {
+      var lista = (((ck.tipos || {})[tipo] || {}).requisitos) || [];
+      if (opts.soloIds) {
+        var set = {};
+        (opts.soloIds || []).forEach(function (id) { set[id] = 1; });
+        lista = lista.filter(function (q) { return set[q.id]; });
+      }
+      if (!lista.length) {
+        toast(opts.vacio || 'Este trámite no tiene requisitos que revisar.');
+        return { na: 0, aplica: 0, saltados: 0 };
+      }
+      var i = 0, na = 0, aplica = 0, saltados = 0;
+      function siguiente() {
+        if (i >= lista.length) {
+          return asistentePaso({
+            titulo: 'Listo',
+            paso: 'Resumen',
+            texto: 'Marcaste ' + na + ' como «No aplica» y ' + aplica + ' como «Sí aplica» (quedan pendientes de documento o datos).' + (saltados ? ' Saltaste ' + saltados + '.' : ''),
+            botones: [{ label: 'Abrir el trámite', valor: 'ok', primario: true }]
+          }).then(function () { return { na: na, aplica: aplica, saltados: saltados }; });
+        }
+        var q = lista[i];
+        var n = i + 1;
+        return asistentePaso({
+          titulo: '¿Aplica esto ahorita?',
+          paso: 'Requisito ' + n + ' de ' + lista.length,
+          texto: 'Si no aplica para este trámite, lo marcamos en gris y no cuenta como falta. Si sí aplica, lo dejamos pendiente hasta que subas el documento' + ((q.tipo === 'contacto') ? ' o captures los datos' : '') + '.',
+          nombre: q.nombre + (q.ejemplo ? ' (ejemplo)' : ''),
+          botones: [
+            { label: 'Sí aplica', valor: 'aplica', primario: true },
+            { label: 'No aplica', valor: 'na' },
+            { label: 'Saltar resto', valor: 'saltar' }
+          ]
+        }).then(function (r) {
+          if (r === null) { saltados += (lista.length - i); return { na: na, aplica: aplica, saltados: saltados }; }
+          if (r === 'saltar') { saltados += (lista.length - i); return { na: na, aplica: aplica, saltados: saltados }; }
+          if (r === 'na') {
+            return marcarReqNa(e, cTramite, q.id).then(function () { na++; i++; return siguiente(); });
+          }
+          aplica++;
+          i++;
+          return siguiente();
+        });
+      }
+      return siguiente();
+    });
+  }
+  function asistenteTrasEmpresa(emp) {
+    var slug = emp.slug;
+    var tipos = tiposTramiteMap();
+    var optsTipo = Object.keys(tipos).map(function (k) { return { value: k, label: tipos[k] }; });
+    return asistentePaso({
+      titulo: 'Empresa creada',
+      paso: 'Paso 1 de 3',
+      texto: '«' + emp.nombre + '» ya está en el Archivo con sus carpetas. ¿Quieres registrar un trámite ahora para ir marcando qué requisitos aplican?',
+      botones: [
+        { label: 'Sí, registrar trámite', valor: 'si', primario: true },
+        { label: 'Ahora no', valor: 'no' }
+      ]
+    }).then(function (r) {
+      if (r !== 'si') {
+        location.href = '/panel/archivo/?e=' + encodeURIComponent(slug);
+        return;
+      }
+      return asistentePaso({
+        titulo: 'Tipo de trámite',
+        paso: 'Paso 2 de 3',
+        texto: 'Elige el tipo. Si es contrato inicial, la lista de requisitos es distinta a una revisión.',
+        campo: 'select',
+        campoLabel: 'Tipo',
+        opciones: optsTipo,
+        valor: 'revision-integral',
+        botones: [
+          { label: 'Continuar', valor: 'ok', primario: true },
+          { label: 'Cancelar', valor: 'cancel' }
+        ]
+      }).then(function (r2) {
+        if (!r2 || r2.boton === 'cancel' || r2 === null) {
+          location.href = '/panel/archivo/?e=' + encodeURIComponent(slug);
+          return;
+        }
+        var tipo = r2.valor || 'revision-integral';
+        var anio = anioActualNum();
+        return asistentePaso({
+          titulo: 'Descripción (opcional)',
+          paso: 'Paso 3 de 3',
+          texto: 'Por ejemplo la planta o unidad: Adolfo López Mateos, Prestadora, PET…',
+          campo: 'input',
+          campoLabel: 'Descripción',
+          placeholder: 'Ej. Planta Irapuato',
+          max: 80,
+          botones: [
+            { label: 'Crear y preguntar requisitos', valor: 'ok', primario: true },
+            { label: 'Crear sin descripción', valor: 'vacio' },
+            { label: 'Cancelar', valor: 'cancel' }
+          ]
+        }).then(function (r3) {
+          if (!r3 || r3.boton === 'cancel' || r3 === null) {
+            location.href = '/panel/archivo/?e=' + encodeURIComponent(slug);
+            return;
+          }
+          var nombre = r3.boton === 'vacio' ? '' : (r3.valor || '');
+          var fd = new FormData();
+          fd.append('accion', 'crear_tramite');
+          fd.append('e', slug);
+          fd.append('anio', String(anio));
+          fd.append('tipo', tipo);
+          fd.append('nombre', nombre);
+          return post(fd).then(function (j) {
+            toast('Trámite registrado. Ahora dime qué aplica.');
+            return asistenteAplicaRequisitos(slug, j.c, tipo).then(function () {
+              location.href = '/panel/archivo/?e=' + encodeURIComponent(slug) + '&c=' + encodeURIComponent(j.c);
+            });
+          });
+        });
+      });
+    }).catch(function (err) { toast(err.message); location.href = '/panel/archivo/?e=' + encodeURIComponent(slug); });
+  }
+
   /* ---------- Formularios simples (empresa, planta, año, evento) ---------- */
   $$('form[data-accion]').forEach(function (f) {
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
+      var accion = f.getAttribute('data-accion');
       var fd = new FormData(f);
-      fd.append('accion', f.getAttribute('data-accion'));
+      fd.append('accion', accion);
       var b = f.querySelector('button[type=submit]');
       if (b) b.disabled = true;
-      post(fd).then(recargar).catch(function (e) { toast(e.message); if (b) b.disabled = false; });
+      post(fd).then(function (j) {
+        var dlg = f.closest('dialog');
+        if (dlg && dlg.close) dlg.close();
+        if (accion === 'crear_empresa' && j.empresa) {
+          toast('Empresa creada' + (j.titular_auto ? ' · quedaste como titular' : ''));
+          return asistenteTrasEmpresa(j.empresa);
+        }
+        if (accion === 'crear_tramite' && j.tramite && j.c) {
+          var eSlug = (fd.get('e') || E_ACT || '').toString();
+          toast('Trámite creado. Vamos requisito por requisito.');
+          return asistenteAplicaRequisitos(eSlug, j.c, j.tramite.tipo).then(function () {
+            location.href = '/panel/archivo/?e=' + encodeURIComponent(eSlug) + '&c=' + encodeURIComponent(j.c);
+          });
+        }
+        recargar();
+      }).catch(function (e) { toast(e.message); if (b) b.disabled = false; });
     });
   });
 
@@ -616,6 +837,19 @@
   /* ---------- Checklist del trámite ---------- */
   var ck = $('#faCk'), filesReq = $('#filesReq'), reqActual = null;
   var E_ACT = B.getAttribute('data-e') || '', C_ACT = B.getAttribute('data-c') || '';
+  var btnAsisCk = $('#faAsisCkBtn');
+  if (btnAsisCk && ck) {
+    btnAsisCk.addEventListener('click', function () {
+      if (!PUEDE) { toast(SIN_PERMISO); return; }
+      var rojos = $$('#faCk li.ck-rojo[data-req]').map(function (li) { return li.getAttribute('data-req'); }).filter(Boolean);
+      if (!rojos.length) { toast('No hay requisitos pendientes: ya están subidos o marcados como no aplica.'); return; }
+      var tipoTr = (ck.getAttribute('data-tipo-tramite') || '').toString();
+      if (!tipoTr) { toast('No se pudo leer el tipo de trámite. Recarga la página.'); return; }
+      asistenteAplicaRequisitos(E_ACT, C_ACT, tipoTr, { soloIds: rojos, vacio: 'No quedan requisitos pendientes.' })
+        .then(function () { recargar(); })
+        .catch(function (e) { toast(e.message); });
+    });
+  }
   function ckMarcar(req, op, doc, datos) {
     var fd = new FormData();
     fd.append('accion', 'checklist_marcar');
