@@ -26,6 +26,7 @@ try {
         if ($accion === 'estado') {
             $out = [];
             foreach (fa_estructura()['empresas'] as $emp) {
+                fa_preparar_empresa($emp['slug']);
                 $r = fa_resumen_empresa($emp);
                 $out[] = ['slug' => $emp['slug'], 'nombre' => $emp['nombre'], 'titular' => fa_titular($emp['slug']),
                           'archivos' => $r['archivos'], 'tramites' => $r['tramites'], 'rojos' => $r['rojos'], 'verdes' => $r['verdes'],
@@ -35,7 +36,9 @@ try {
             fa_api_ok(['empresas' => $out, 'anio_actual' => fa_anio_actual()]);
         }
         if ($accion === 'listar') {
-            $n = fa_nodo((string)($_GET['e'] ?? ''), fa_api_c());
+            $eList = (string)($_GET['e'] ?? '');
+            fa_preparar_empresa($eList);
+            $n = fa_nodo($eList, fa_api_c());
             $hijos = [];
             foreach (fa_hijos_fijos($n) as [$k, $nom, $tipo]) $hijos[] = ['c' => ($n['c'] === '' ? '' : $n['c'] . '/') . $k, 'nombre' => $nom, 'tipo' => $tipo];
             if ($n['extras']) foreach (fa_extras_hijos($n['e'], $n['c']) as $x) $hijos[] = ['c' => $x['c'], 'nombre' => $x['nombre'], 'tipo' => 'extra'];
@@ -72,6 +75,7 @@ try {
     if ($id['correo'] === '') fa_api_err('No se pudo identificar tu usuario.', 403);
 
     $e = (string)($_POST['e'] ?? '');
+    if ($e !== '' && $accion !== 'crear_empresa') fa_preparar_empresa($e);
 
     if ($accion === 'crear_empresa') {
         if (!fa_puede_crear_empresa($id)) fa_api_err('Inicia sesión con tu cuenta @fasim.com.mx para crear una empresa.', 403);

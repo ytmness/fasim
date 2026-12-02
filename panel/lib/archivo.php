@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Por EMPRESA (sin nivel planta):
  *   1. Antecedentes de registro (2022 hacia atrás, sin años) › 4 subcarpetas fijas
  *   2. Contratos / Revisiones › Año (2023 → año actual, automáticos) › Trámite › 5 subcarpetas fijas + checklist
- *   3. PTU · 4. RIT · 5. Minutas y oficios · Otros documentos (admiten documentos directos)
+ *   3. PTU y RIT (subs PTU + RIT) · 4. Minutas y oficios · Otros documentos (admiten documentos directos)
  * Carpetas extra (titular/admin crean; creador/admin renombran y mueven) debajo de cualquier sección,
  * salvo en la raíz de la empresa y en la raíz de "2. Contratos / Revisiones" (ahí sólo van años).
  * Los documentos viven FUERA del docroot (FA_DIR) y sólo salen por /panel/archivo/descargar.php.
@@ -166,20 +166,21 @@ function fa_secciones(): array {
             'nombre' => '2. Contratos / Revisiones', 'corto' => 'Contratos / Revisiones',
             'desc' => 'Por año (2023 en adelante), con trámites', 'archivos' => false, 'extras' => true, 'subs' => [],
         ],
-        '3-ptu' => [
-            'nombre' => '3. PTU', 'corto' => 'PTU', 'desc' => 'Participación de utilidades (sin años obligatorios)',
-            'archivos' => true, 'extras' => true, 'subs' => [],
+        '3-ptu-rit' => [
+            'nombre' => '3. PTU y RIT', 'corto' => 'PTU y RIT',
+            'desc' => 'Participación de utilidades y reglamento interior',
+            'archivos' => false, 'extras' => true,
+            'subs' => [
+                'ptu' => 'PTU',
+                'rit' => 'RIT',
+            ],
         ],
-        '4-rit' => [
-            'nombre' => '4. RIT', 'corto' => 'RIT', 'desc' => 'Reglamento interior de trabajo',
-            'archivos' => true, 'extras' => true, 'subs' => [],
-        ],
-        '5-minutas' => [
-            'nombre' => '5. Minutas y oficios', 'corto' => 'Minutas y oficios',
+        '4-minutas' => [
+            'nombre' => '4. Minutas y oficios', 'corto' => 'Minutas y oficios',
             'desc' => 'Acuerdos firmados, oficios de liberación de delegados, cuotas',
             'archivos' => true, 'extras' => true, 'subs' => [],
         ],
-        '6-otros' => [
+        '5-otros' => [
             'nombre' => 'Otros documentos', 'corto' => 'Otros documentos',
             'desc' => 'Carpeta libre (p. ej. subcontratos de satélites)',
             'archivos' => true, 'extras' => true, 'subs' => [],
@@ -190,6 +191,8 @@ function fa_secciones(): array {
 function fa_sub_desc(string $seccion, string $sub): string {
     if ($sub === 'resoluciones-positivas') return 'Sólo resoluciones positivas (no prevenciones)';
     if ($seccion === '1-antecedentes' && $sub === 'contratos-anteriores') return 'Contratos y acuerdos de 2022 hacia atrás';
+    if ($seccion === '3-ptu-rit' && $sub === 'ptu') return 'Participación de utilidades (sin años obligatorios)';
+    if ($seccion === '3-ptu-rit' && $sub === 'rit') return 'Reglamento interior de trabajo';
     return '';
 }
 
@@ -242,7 +245,11 @@ function fa_tipos_evento(): array {
 /* Nombres de sistema: no pueden usarse como segmento de una carpeta extra. Los choques con carpetas fijas,
    trámites o carpetas extra hermanas se revisan en el nivel donde se crea (fa_extra_slug_libre). */
 function fa_segmentos_reservados(): array {
-    return array_merge(array_keys(fa_secciones()), ['tmp-subidas', 'papelera', 'docs', 'hashes', 'notas', 'mini']);
+    // Incluye claves antiguas (3-ptu, 4-rit, 5-minutas, 6-otros) para no chocar al migrar.
+    return array_merge(
+        array_keys(fa_secciones()),
+        ['3-ptu', '4-rit', '5-minutas', '6-otros', 'tmp-subidas', 'papelera', 'docs', 'hashes', 'notas', 'mini']
+    );
 }
 
 /* ---------- Titulares, admins e identidad (v1) ---------- */
@@ -567,11 +574,75 @@ function fa_crear_empresa(string $nombre, string $alias = ''): array {
     });
 }
 
+/* Mueve/fusiona una carpeta de sección antigua y actualiza extras.json. */
+function fa_migrar_ruta_seccion(string $e, string $de, string $a): void {
+    if ($de === '' || $a === '' || $de === $a || !fa_c_ok($de) || !fa_c_ok($a)) return;
+    $base = fa_dir_empresa($e);
+    $src = $base . '/' . $de;
+    $dst = $base . '/' . $a;
+    if (is_dir($src)) {
+        if (!is_dir($dst)) {
+            fa_mkdir(dirname($dst));
+            if (!@rename($src, $dst)) throw new RuntimeException('No se pudo migrar la carpeta ' . $de . '.');
+        } else {
+            foreach (scandir($src) ?: [] as $f) {
+                if ($f === '.' || $f === '..') continue;
+                $from = $src . '/' . $f;
+                $to = $dst . '/' . $f;
+                if (file_exists($to)) {
+                    if (is_dir($from) && is_dir($to)) continue;
+                    $to = $dst . '/' . fa_nombre_libre($dst, $f);
+                }
+                if (!@rename($from, $to)) throw new RuntimeException('No se pudo migrar el contenido de ' . $de . '.');
+            }
+            @rmdir($src);
+        }
+        fa_extras_reubicar($e, $de, $a);
+    }
+}
+
+/* Rutas antiguas en enlaces guardados (3-ptu, 4-rit, …). */
+function fa_c_alias_legacy(string $c): string {
+    $c = trim($c, '/');
+    $map = [
+        '3-ptu' => '3-ptu-rit/ptu',
+        '4-rit' => '3-ptu-rit/rit',
+        '5-minutas' => '4-minutas',
+        '6-otros' => '5-otros',
+    ];
+    foreach ($map as $de => $a) {
+        if ($c === $de) return $a;
+        if (strpos($c, $de . '/') === 0) return $a . substr($c, strlen($de));
+    }
+    return $c;
+}
+
+function fa_secciones_desactualizadas(string $e): bool {
+    $base = fa_dir_empresa($e);
+    if (!is_dir($base)) return false;
+    if (is_dir($base . '/3-ptu') || is_dir($base . '/4-rit') || is_dir($base . '/5-minutas') || is_dir($base . '/6-otros')) return true;
+    if (!is_dir($base . '/3-ptu-rit') || !is_dir($base . '/3-ptu-rit/ptu') || !is_dir($base . '/3-ptu-rit/rit')) return true;
+    if (!is_dir($base . '/4-minutas') || !is_dir($base . '/5-otros')) return true;
+    return false;
+}
+
 function fa_asegurar_secciones(string $e): void {
+    // Estructura previa: 3-ptu y 4-rit sueltas → 3-ptu-rit/{ptu,rit}; 5-minutas→4; 6-otros→5.
+    fa_migrar_ruta_seccion($e, '3-ptu', '3-ptu-rit/ptu');
+    fa_migrar_ruta_seccion($e, '4-rit', '3-ptu-rit/rit');
+    fa_migrar_ruta_seccion($e, '5-minutas', '4-minutas');
+    fa_migrar_ruta_seccion($e, '6-otros', '5-otros');
     foreach (fa_secciones() as $k => $s) {
         fa_mkdir(fa_dir_empresa($e) . '/' . $k);
         foreach (array_keys($s['subs']) as $sub) fa_mkdir(fa_dir_empresa($e) . '/' . $k . '/' . $sub);
     }
+}
+
+/* Para empresas ya creadas: migra y completa carpetas si hace falta (con candado). */
+function fa_preparar_empresa(string $e): void {
+    if ($e === '' || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $e)) return;
+    if (!fa_secciones_desactualizadas($e)) return;
+    fa_con_candado(function () use ($e) { fa_asegurar_secciones($e); });
 }
 
 /* ---------- Trámites (dentro de un año de "2. Contratos / Revisiones") ---------- */
@@ -673,7 +744,7 @@ function fa_c_padre(string $c): string {
  *  migas: [[nombre, c], ...] desde la sección
  */
 function fa_nodo(string $e, string $c, ?array $emp = null): array {
-    $c = trim($c, '/');
+    $c = fa_c_alias_legacy(trim($c, '/'));
     $emp = $emp ?? fa_empresa($e);
     if (!$emp) throw new InvalidArgumentException('Empresa no encontrada.');
     if (!fa_c_ok($c)) throw new InvalidArgumentException('Carpeta inválida.');
@@ -985,7 +1056,7 @@ function fa_destinos_extra(string $e, string $c): array {
     $padreActual = fa_c_padre($c);
     foreach (fa_contenedores_extra($emp) as [$cc, $label]) {
         if ($cc !== '' && ($cc === $c || strpos($cc . '/', $c . '/') === 0)) continue;
-        if ($cc === '') $label = 'Raíz de ' . $emp['nombre'] . ' (junto a las 6 carpetas)';
+        if ($cc === '') $label = 'Raíz de ' . $emp['nombre'] . ' (junto a las 5 carpetas)';
         $out[] = ['padre' => $cc, 'label' => $label . ($cc === $padreActual ? ' (aquí está)' : '')];
     }
     return $out;
@@ -1780,7 +1851,7 @@ function fa_restaurar(string $eslug, string $marca): string {
         if ($c !== null) {
             try { [$dir, $ctx] = fa_carpeta_archivos($eslug, $c); } catch (InvalidArgumentException $ex) { $dir = null; }
         }
-        if ($dir === null) { [$dir, $ctx] = fa_carpeta_archivos($eslug, '6-otros'); $aOtros = true; }
+        if ($dir === null) { [$dir, $ctx] = fa_carpeta_archivos($eslug, '5-otros'); $aOtros = true; }
         $nuevo = fa_nombre_libre($dir, $f);
         if (!rename($src . '/' . $f, $dir . '/' . $nuevo)) throw new RuntimeException('No se pudo restaurar.');
         fa_json_escribir($src . '/.meta.json', $meta + ['restaurado' => fa_ahora()->format('Y-m-d H:i:s'),

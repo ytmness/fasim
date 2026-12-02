@@ -18,6 +18,8 @@ if ($E !== '') {
     if (!$emp) { $error = 'Esa empresa no existe.'; $E = ''; $C = ''; }
 }
 if ($emp) {
+    fa_preparar_empresa($E);
+    $C = fa_c_alias_legacy($C);
     try { $nodo = fa_nodo($E, $C, $emp); }
     catch (Throwable $ex) { $error = 'Esa carpeta no existe (o ya no está en este lugar).'; $C = ''; $nodo = fa_nodo($E, '', $emp); }
 }
@@ -626,7 +628,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
   <div class="fd-dlg-h"><h2>¿Qué falta por subir?</h2><button type="button" class="fd-x" data-cerrar aria-label="Cerrar">×</button></div>
   <div class="fd-dlg-b">
   <?php $pendEmps = $emp ? [$emp] : $arbol;
-  foreach ($pendEmps as $x): $r = fa_resumen_empresa($x); $tx = fa_titular($x['slug']); $xs = $x['slug']; ?>
+  foreach ($pendEmps as $x): fa_preparar_empresa($x['slug']); $r = fa_resumen_empresa($x); $tx = fa_titular($x['slug']); $xs = $x['slug']; ?>
     <div class="fa-pend-emp">
       <div class="fa-pend-head">
         <h3><a href="<?= fa_h(fa_curl($xs)) ?>"><?= fa_h($x['nombre']) ?></a></h3>
