@@ -108,6 +108,71 @@ function fasim_cal_http(string $method, string $path, ?string $body = null, arra
     ];
 }
 
+/** Permiso denegado sobre un calendario (el API responde 403). */
+class FasimCalPermiso extends RuntimeException {
+}
+
+/** Un calendario es editable salvo que su ficha en usuarios.json traiga "solo_lectura": true. */
+function fasim_cal_cal_editable(?array $cal): bool {
+    if ($cal === null) {
+        return false;
+    }
+    foreach (['solo_lectura', 'solo_lectura_panel'] as $k) {
+        if (!empty($cal[$k])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** Calendario cuya colección contiene la ruta CalDAV (ya normalizada, empieza con /). */
+function fasim_cal_cal_de_ruta(string $ruta): ?array {
+    foreach (fasim_cal_meta()['calendarios'] as $c) {
+        $base = '/' . trim((string)($c['path'] ?? ''), '/') . '/';
+        if ($base !== '//' && strncmp($ruta, $base, strlen($base)) === 0) {
+            return $c;
+        }
+    }
+    return null;
+}
+
+/**
+ * Normaliza el href de un evento (el que devuelve Radicale, p. ej.
+ * /shared/federacion/98f4bdb60f4898aa%40fasim.com.mx.ics, o el de Apple, p. ej.
+ * /shared/federacion/9AF4671C-FB08-40A7-8844-622DF386D48A.ics) a la ruta que se usa
+ * con CalDAV. Se decodifica, se valida ya decodificado y se vuelve a codificar el
+ * nombre del archivo (@ queda como %40). Lanza InvalidArgumentException si no es válido.
+ */
+function fasim_cal_ruta_evento(string $href): string {
+    $href = trim($href);
+    if ($href === '' || strlen($href) > 400) {
+        throw new InvalidArgumentException('Evento inválido.');
+    }
+    $path = parse_url($href, PHP_URL_PATH);
+    $path = ($path !== null && $path !== false && $path !== '') ? (string)$path : $href;
+    $path = rawurldecode($path);
+    if (preg_match('/[\x00-\x1f\x7f\\\\]/', $path) || strpos($path, '..') !== false || strpos($path, '//') !== false) {
+        throw new InvalidArgumentException('Ruta de evento inválida.');
+    }
+    if (strpos($path, '/caldav/') === 0) {
+        $path = substr($path, strlen('/caldav'));
+    }
+    if (!preg_match('#^/(shared/[a-z0-9._-]+)/([A-Za-z0-9._@{}()+=~ -]+\.ics)$#', $path, $m)) {
+        throw new InvalidArgumentException('Ruta de evento inválida.');
+    }
+    $ruta = '/' . $m[1] . '/' . rawurlencode($m[2]);
+    if (fasim_cal_cal_de_ruta('/' . $m[1] . '/') === null) {
+        throw new InvalidArgumentException('Calendario no encontrado.');
+    }
+    return $ruta;
+}
+
+function fasim_cal_exigir_editable(?array $cal): void {
+    if (!fasim_cal_cal_editable($cal)) {
+        throw new FasimCalPermiso('Este calendario es de solo lectura.');
+    }
+}
+
 function fasim_cal_unfold_ics(string $ics): string {
     $ics = str_replace(["\r\n", "\r"], "\n", $ics);
     return preg_replace("/\n[ \t]/", '', $ics);
@@ -191,6 +256,7 @@ function fasim_cal_parse_vevent(string $block): array {
         'etag' => null,
         'href' => null,
         'calendario' => null,
+        'recurrente' => false,
     ];
     $inAlarm = false;
     $alarmTrigger = null;
@@ -215,6 +281,9 @@ function fasim_cal_parse_vevent(string $block): array {
                 $alarmTrigger = $value;
             }
             continue;
+        }
+        if ($name === 'RRULE' || $name === 'RDATE' || $name === 'RECURRENCE-ID') {
+            $ev['recurrente'] = true;
         }
         if ($name === 'UID') {
             $ev['uid'] = $value;
@@ -386,6 +455,7 @@ function fasim_cal_eventos(?string $desdeYmd, ?string $hastaYmd, ?string $calId 
                 $ev['calendario'] = $c['id'];
                 $ev['calendario_nombre'] = $c['nombre'];
                 $ev['color'] = $c['color'] ?? '#E11E2E';
+                $ev['puede_editar'] = fasim_cal_cal_editable($c);
                 $out[] = fasim_cal_evento_public($ev);
             }
         }
@@ -418,6 +488,8 @@ function fasim_cal_evento_public(array $ev): array {
         'calendario_nombre' => $ev['calendario_nombre'] ?? '',
         'color' => $ev['color'] ?? '#E11E2E',
         'href' => $ev['href'],
+        'recurrente' => !empty($ev['recurrente']),
+        'puede_editar' => !isset($ev['puede_editar']) || !empty($ev['puede_editar']),
     ];
 }
 
@@ -485,6 +557,7 @@ function fasim_cal_guardar(array $in): array {
     if (!$cal) {
         throw new InvalidArgumentException('Calendario no encontrado.');
     }
+    fasim_cal_exigir_editable($cal);
     $todo = !empty($in['todo_el_dia']);
     $inicio = fasim_cal_parse_input_dt((string)($in['inicio'] ?? ''), $todo, false);
     $finRaw = trim((string)($in['fin'] ?? ''));
@@ -521,13 +594,9 @@ function fasim_cal_guardar(array $in): array {
         'recordatorio' => $rec,
     ];
     $ics = fasim_cal_build_ics($ev);
-    if ($href !== '' && strpos($href, '..') === false) {
-        $path = parse_url($href, PHP_URL_PATH);
-        $path = $path ? $path : $href;
-        // Quitar el prefijo público /caldav si viniera
-        if (strpos($path, '/caldav/') === 0) {
-            $path = substr($path, strlen('/caldav'));
-        }
+    if ($href !== '') {
+        $path = fasim_cal_ruta_evento($href);
+        fasim_cal_exigir_editable(fasim_cal_cal_de_ruta($path));
     } else {
         $path = fasim_cal_item_path((string)$cal['path'], $uid);
     }
@@ -541,26 +610,231 @@ function fasim_cal_guardar(array $in): array {
     $ev['calendario_nombre'] = $cal['nombre'];
     $ev['color'] = $cal['color'] ?? '#E11E2E';
     $ev['href'] = $path;
+    $ev['puede_editar'] = true;
     return fasim_cal_evento_public($ev);
 }
 
 function fasim_cal_borrar(string $href): void {
-    $href = trim($href);
-    if ($href === '' || strpos($href, '..') !== false) {
-        throw new InvalidArgumentException('Evento inválido.');
-    }
-    $path = parse_url($href, PHP_URL_PATH);
-    $path = $path ? $path : $href;
-    if (strpos($path, '/caldav/') === 0) {
-        $path = substr($path, strlen('/caldav'));
-    }
-    if (!preg_match('#^/shared/[a-z0-9._-]+/[A-Za-z0-9._@-]+\.ics$#', $path)) {
-        throw new InvalidArgumentException('Ruta de evento inválida.');
-    }
+    $path = fasim_cal_ruta_evento($href);
+    fasim_cal_exigir_editable(fasim_cal_cal_de_ruta($path));
     $res = fasim_cal_http('DELETE', $path, null, ['Content-Type: text/plain']);
     if ($res['status'] !== 204 && $res['status'] !== 200 && $res['status'] !== 404) {
         throw new RuntimeException('No se pudo borrar el evento (HTTP ' . $res['status'] . ').');
     }
+}
+
+/** Duración ISO 8601 (PT1H, P1D...) en segundos, o null. */
+function fasim_cal_duracion_seg(string $v): ?int {
+    $v = trim($v);
+    if (!preg_match('/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/', $v, $m)) {
+        return null;
+    }
+    $n = ((int)($m[2] ?? 0)) * 604800 + ((int)($m[3] ?? 0)) * 86400 + ((int)($m[4] ?? 0)) * 3600
+        + ((int)($m[5] ?? 0)) * 60 + (int)($m[6] ?? 0);
+    return ($m[1] ?? '') === '-' ? -$n : $n;
+}
+
+/**
+ * Cambia la fecha de un evento existente (PUT sobre el mismo href y el mismo UID, sin duplicar).
+ * Solo toca DTSTART/DTEND (conserva duración) y LAST-MODIFIED/DTSTAMP/SEQUENCE; todo lo demás
+ * del archivo (alarmas, asistentes, campos de Apple) queda igual. Usa If-Match con el ETag leído.
+ * $inicio: "Y-m-d" (todo el día) o "Y-m-d\TH:i" (con hora), hora de Monterrey.
+ */
+function fasim_cal_mover(string $href, string $inicio, ?bool $todoEsperado = null): array {
+    $tz = fasim_cal_tz();
+    $path = fasim_cal_ruta_evento($href);
+    $cal = fasim_cal_cal_de_ruta($path);
+    fasim_cal_exigir_editable($cal);
+
+    $get = fasim_cal_http('GET', $path, null, ['Depth: 0']);
+    if ($get['status'] === 404) {
+        throw new InvalidArgumentException('El evento ya no existe. Recargue la página.');
+    }
+    if ($get['status'] !== 200) {
+        throw new RuntimeException('No se pudo leer el evento (HTTP ' . $get['status'] . ').');
+    }
+    $etag = null;
+    if (preg_match('/^ETag:\s*(.+?)\s*$/mi', $get['headers'], $m)) {
+        $etag = $m[1];
+    }
+    $lines = explode("\n", fasim_cal_unfold_ics($get['body']));
+    while ($lines && trim((string)end($lines)) === '') {
+        array_pop($lines);
+    }
+
+    // Localizar el único VEVENT
+    $ini = -1;
+    $fin = -1;
+    $nEv = 0;
+    foreach ($lines as $i => $l) {
+        $u = strtoupper(trim($l));
+        if ($u === 'BEGIN:VEVENT') {
+            $nEv++;
+            $ini = $i;
+        } elseif ($u === 'END:VEVENT') {
+            $fin = $i;
+        }
+    }
+    if ($nEv !== 1 || $ini < 0 || $fin < $ini) {
+        throw new InvalidArgumentException('Este evento tiene varias partes y no se puede mover desde aquí. Edítelo en Calendario de Apple.');
+    }
+
+    $dtstart = null;
+    $dtend = null;
+    $dur = null;
+    $depth = 0;
+    $firstPos = null;
+    $keep = [];
+    $seq = null;
+    for ($i = $ini + 1; $i < $fin; $i++) {
+        $l = $lines[$i];
+        $t = trim($l);
+        if ($t === '') {
+            continue;
+        }
+        $u = strtoupper($t);
+        if (strpos($u, 'BEGIN:') === 0) {
+            $depth++;
+            $keep[] = $l;
+            continue;
+        }
+        if (strpos($u, 'END:') === 0) {
+            $depth--;
+            $keep[] = $l;
+            continue;
+        }
+        if ($depth > 0 || strpos($t, ':') === false) {
+            $keep[] = $l;
+            continue;
+        }
+        [$namePart, $value] = explode(':', $t, 2);
+        $name = strtoupper(explode(';', $namePart, 2)[0]);
+        if ($name === 'RRULE' || $name === 'RDATE' || $name === 'RECURRENCE-ID' || $name === 'EXDATE') {
+            throw new InvalidArgumentException('Este evento se repite y no se puede mover desde aquí. Edítelo en Calendario de Apple.');
+        }
+        if ($name === 'DTSTART' || $name === 'DTEND' || $name === 'DURATION') {
+            if ($firstPos === null) {
+                $firstPos = count($keep);
+                $keep[] = '@@FECHAS@@';
+            }
+            if ($name === 'DTSTART') {
+                $dtstart = ['params' => fasim_cal_parse_params($namePart), 'value' => $value];
+            } elseif ($name === 'DTEND') {
+                $dtend = ['params' => fasim_cal_parse_params($namePart), 'value' => $value];
+            } else {
+                $dur = fasim_cal_duracion_seg($value);
+            }
+            continue;
+        }
+        if ($name === 'DTSTAMP' || $name === 'LAST-MODIFIED') {
+            continue;
+        }
+        if ($name === 'SEQUENCE') {
+            $seq = (int)$value;
+            continue;
+        }
+        $keep[] = $l;
+    }
+    if ($dtstart === null) {
+        throw new InvalidArgumentException('El evento no tiene fecha de inicio.');
+    }
+    $pStart = $dtstart['params'];
+    $todo = (isset($pStart['VALUE']) && strtoupper($pStart['VALUE']) === 'DATE')
+        || (strlen(trim($dtstart['value'])) === 8 && substr(trim($dtstart['value']), -1) !== 'Z');
+    if ($todoEsperado !== null && $todoEsperado !== $todo) {
+        throw new InvalidArgumentException('El evento cambió de tipo. Recargue la página.');
+    }
+    $oIni = fasim_cal_parse_dt($dtstart['value'], $pStart, $tz);
+    if (!$oIni) {
+        throw new InvalidArgumentException('No se pudo leer la fecha del evento.');
+    }
+    $oFin = null;
+    if ($dtend !== null) {
+        $oFin = fasim_cal_parse_dt($dtend['value'], $dtend['params'], $tz);
+    } elseif ($dur !== null) {
+        $oFin = $oIni->modify(($dur >= 0 ? '+' : '-') . abs($dur) . ' seconds');
+    }
+    if (!$oFin) {
+        $oFin = $todo ? $oIni->modify('+1 day') : $oIni->modify('+1 hour');
+    }
+
+    // Nueva fecha de inicio y misma duración
+    $nIni = fasim_cal_parse_input_dt($inicio, $todo, false);
+    if ($todo) {
+        $dias = (int)round(($oFin->setTime(12, 0)->getTimestamp() - $oIni->setTime(12, 0)->getTimestamp()) / 86400);
+        if ($dias < 1) {
+            $dias = 1;
+        }
+        $nFin = $nIni->modify('+' . $dias . ' days');
+        $lDtstart = 'DTSTART;VALUE=DATE:' . $nIni->format('Ymd');
+        $lDtend = 'DTEND;VALUE=DATE:' . $nFin->format('Ymd');
+    } else {
+        $secs = $oFin->getTimestamp() - $oIni->getTimestamp();
+        if ($secs <= 0) {
+            $secs = 3600;
+        }
+        $nFin = $nIni->modify('+' . $secs . ' seconds');
+        $raw = trim($dtstart['value']);
+        $f = 'Ymd\THis';
+        if (substr($raw, -1) === 'Z') {
+            $utc = new DateTimeZone('UTC');
+            $lDtstart = 'DTSTART:' . $nIni->setTimezone($utc)->format($f) . 'Z';
+            $lDtend = 'DTEND:' . $nFin->setTimezone($utc)->format($f) . 'Z';
+        } elseif (!empty($pStart['TZID'])) {
+            try {
+                $z = new DateTimeZone($pStart['TZID']);
+                $lDtstart = 'DTSTART;TZID=' . $pStart['TZID'] . ':' . $nIni->setTimezone($z)->format($f);
+                $lDtend = 'DTEND;TZID=' . $pStart['TZID'] . ':' . $nFin->setTimezone($z)->format($f);
+            } catch (Throwable $e) {
+                $utc = new DateTimeZone('UTC');
+                $lDtstart = 'DTSTART:' . $nIni->setTimezone($utc)->format($f) . 'Z';
+                $lDtend = 'DTEND:' . $nFin->setTimezone($utc)->format($f) . 'Z';
+            }
+        } else {
+            $lDtstart = 'DTSTART:' . $nIni->format($f);
+            $lDtend = 'DTEND:' . $nFin->format($f);
+        }
+    }
+    $now = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Ymd\THis\Z');
+    $nuevo = [];
+    foreach ($keep as $l) {
+        if ($l === '@@FECHAS@@') {
+            $nuevo[] = $lDtstart;
+            $nuevo[] = $lDtend;
+        } else {
+            $nuevo[] = $l;
+        }
+    }
+    $nuevo[] = 'DTSTAMP:' . $now;
+    $nuevo[] = 'LAST-MODIFIED:' . $now;
+    $nuevo[] = 'SEQUENCE:' . (($seq ?? 0) + 1);
+    $out = array_merge(array_slice($lines, 0, $ini + 1), $nuevo, array_slice($lines, $fin));
+    $ics = fasim_cal_fold_ics(implode("\n", $out));
+
+    $hdr = ['Content-Type: text/calendar; charset=utf-8'];
+    if ($etag !== null && $etag !== '') {
+        $hdr[] = 'If-Match: ' . $etag;
+    }
+    $res = fasim_cal_http('PUT', $path, $ics, $hdr);
+    if ($res['status'] === 412) {
+        throw new RuntimeException('El evento cambió mientras lo movía. Recargue la página e intente de nuevo.');
+    }
+    if ($res['status'] < 200 || $res['status'] >= 300) {
+        throw new RuntimeException('No se pudo mover el evento (HTTP ' . $res['status'] . ').');
+    }
+    $parsed = null;
+    if (preg_match('/BEGIN:VEVENT.*?END:VEVENT/s', fasim_cal_unfold_ics($ics), $mm)) {
+        $parsed = fasim_cal_parse_vevent($mm[0]);
+    }
+    if (!$parsed) {
+        throw new RuntimeException('El evento se movió, pero no se pudo leer el resultado.');
+    }
+    $parsed['href'] = $path;
+    $parsed['calendario'] = $cal['id'];
+    $parsed['calendario_nombre'] = $cal['nombre'];
+    $parsed['color'] = $cal['color'] ?? '#E11E2E';
+    $parsed['puede_editar'] = true;
+    return fasim_cal_evento_public($parsed);
 }
 
 function fasim_cal_ctl(array $args, bool $binary = false): array {

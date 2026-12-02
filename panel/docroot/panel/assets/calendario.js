@@ -82,7 +82,7 @@
         if (key === hoy) cls.push("hoy");
         html += "<td data-dia='" + key + "' class='" + cls.join(" ") + "'><div class='cal-daynum'>" + d.getDate() + "</div>";
         eventos.filter(function (ev) { return overlapsDay(ev, d); }).slice(0, 4).forEach(function (ev) {
-          html += "<span class='cal-pill' data-uid='" + esc(ev.uid) + "' style='background:" + esc(ev.color || "#E11E2E") + "'>" +
+          html += "<span class='cal-pill" + evCls(ev) + "'" + evTitle(ev) + " data-uid='" + esc(ev.uid) + "' style='background:" + esc(ev.color || "#E11E2E") + "'>" +
             (ev.todo_el_dia ? "" : timeLabel(ev) + " ") + esc(ev.titulo) + "</span>";
         });
         html += "</td>";
@@ -109,7 +109,7 @@
     days.forEach(function (d) {
       html += "<div data-dia='" + ymd(d) + "' data-allday='1'>";
       eventos.filter(function (ev) { return ev.todo_el_dia && overlapsDay(ev, d); }).forEach(function (ev) {
-        html += "<span class='cal-pill' data-uid='" + esc(ev.uid) + "' style='background:" + esc(ev.color || "#E11E2E") + "'>" + esc(ev.titulo) + "</span>";
+        html += "<span class='cal-pill" + evCls(ev) + "'" + evTitle(ev) + " data-uid='" + esc(ev.uid) + "' style='background:" + esc(ev.color || "#E11E2E") + "'>" + esc(ev.titulo) + "</span>";
       });
       html += "</div>";
     });
@@ -125,7 +125,7 @@
         }).forEach(function (ev) {
           var a = evStart(ev), b = evEnd(ev);
           var mins = Math.max(30, (b - a) / 60000);
-          html += "<div class='cal-ev' data-uid='" + esc(ev.uid) + "' style='background:" + esc(ev.color || "#E11E2E") + ";top:" + (a.getMinutes() / 60 * 48) + "px;height:" + Math.min(mins / 60 * 48, 48 * 8) + "px'>" +
+          html += "<div class='cal-ev" + evCls(ev) + "'" + evTitle(ev) + " data-uid='" + esc(ev.uid) + "' style='background:" + esc(ev.color || "#E11E2E") + ";top:" + (a.getMinutes() / 60 * 48) + "px;height:" + Math.min(mins / 60 * 48, 48 * 8) + "px'>" +
             timeLabel(ev) + " " + esc(ev.titulo) + "</div>";
         });
         html += "</div>";
@@ -133,6 +133,18 @@
     }
     html += "</div>";
     board.innerHTML = html;
+  }
+
+  function puedeMover(ev) {
+    return !!(ev && ev.href && ev.puede_editar !== false && !ev.recurrente);
+  }
+  function evCls(ev) {
+    return puedeMover(ev) ? " cal-drag" : " cal-ro";
+  }
+  function evTitle(ev) {
+    if (ev.puede_editar === false) return " title='Solo lectura'";
+    if (ev.recurrente) return " title='Evento repetido: se edita en Calendario de Apple'";
+    return "";
   }
 
   function esc(s) {
@@ -196,7 +208,14 @@
       form.elements.fin.value = toInput(m, false);
       form.elements.recordatorio.value = "15";
     }
-    btnBorrar.hidden = !(ev && ev.href);
+    var ro = !!(ev && ev.puede_editar === false);
+    Array.prototype.forEach.call(form.querySelectorAll("input,select,textarea"), function (el) {
+      if (el.type !== "hidden") el.disabled = ro;
+    });
+    var btnGuardar = form.querySelector('button[type="submit"]');
+    if (btnGuardar) btnGuardar.hidden = ro;
+    if (ro) document.getElementById("modalTitulo").textContent = "Evento (solo lectura)";
+    btnBorrar.hidden = ro || !(ev && ev.href);
     modal.hidden = false;
     form.elements.titulo.focus();
   }
@@ -267,8 +286,175 @@
     if (!form.elements.href.value) return;
     if (!confirm("¿Borrar este evento? Se quitará también en los calendarios de Apple.")) return;
     api("borrar", { href: form.elements.href.value }).then(function () { location.reload(); })
-      .catch(function (err) { alert(err.message); });
+      .catch(function (err) { toast(err.message, true); });
   });
+
+
+  /* ---------- aviso corto ---------- */
+  var toastEl = null, toastT = null;
+  function toast(msg, mal) {
+    if (!toastEl) {
+      toastEl = document.createElement("div");
+      toastEl.className = "cal-toast";
+      toastEl.setAttribute("role", "status");
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = msg;
+    toastEl.className = "cal-toast on" + (mal ? " mal" : "");
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { toastEl.className = "cal-toast"; }, mal ? 6000 : 2500);
+  }
+
+  /* ---------- arrastrar para cambiar de fecha (mouse y touch) ---------- */
+  var drag = null;          // estado del arrastre en curso
+  var ignorarClick = false; // evita abrir el modal justo después de soltar
+  var tablero = document.getElementById("calBoard");
+
+  function addDays(d, n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), 0); x.setDate(x.getDate() + n); return x; }
+  function dayDiff(a, b) { // días de calendario entre dos fechas (b - a)
+    var A = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate()), B = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+    return Math.round((B - A) / 86400000);
+  }
+  function fmtInicio(d, todo) { return todo ? ymd(d) : ymd(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+
+  function limpiarDrag() {
+    if (!drag) return;
+    if (drag.ghost && drag.ghost.parentNode) drag.ghost.parentNode.removeChild(drag.ghost);
+    if (drag.el) drag.el.classList.remove("cal-arrastrando");
+    if (drag.over) drag.over.classList.remove("cal-drop");
+    tablero.classList.remove("cal-dragging");
+    document.body.classList.remove("cal-no-select");
+    clearTimeout(drag.timer);
+    drag = null;
+  }
+
+  /* Calcula el nuevo inicio (Date) según lo que hay bajo el puntero, o null si no es válido. */
+  function destino(x, y) {
+    var ev = drag.ev, a = evStart(ev), celda, nuevo;
+    if (ev.todo_el_dia) {
+      celda = document.elementFromPoint(x, y);
+      celda = celda && celda.closest("[data-dia]");
+      if (!celda) return null;
+      if (vista === "semana" && celda.getAttribute("data-allday") !== "1") return null;
+      var dd = dayDiff(parseLocal(drag.diaOrigen), parseLocal(celda.getAttribute("data-dia")));
+      return { el: celda, inicio: addDays(a, dd) };
+    }
+    if (vista === "mes") {
+      celda = document.elementFromPoint(x, y);
+      celda = celda && celda.closest("td[data-dia]");
+      if (!celda) return null;
+      var d2 = dayDiff(parseLocal(drag.diaOrigen), parseLocal(celda.getAttribute("data-dia")));
+      return { el: celda, inicio: addDays(a, d2) };
+    }
+    // semana, con hora: la hora sale de dónde queda el borde superior del evento
+    var yTop = y - drag.grabY;
+    celda = document.elementFromPoint(x, Math.max(0, yTop + 2));
+    celda = celda && celda.closest(".cal-slot[data-hora]");
+    if (!celda) return null;
+    var r = celda.getBoundingClientRect();
+    var min = Math.round(((yTop - r.top) / r.height) * 60 / 15) * 15;
+    min = Math.max(0, Math.min(45, min));
+    var f = parseLocal(celda.getAttribute("data-dia"));
+    nuevo = new Date(f.getFullYear(), f.getMonth(), f.getDate(), parseInt(celda.getAttribute("data-hora"), 10), min, 0);
+    return { el: celda, inicio: nuevo };
+  }
+
+  function moverGhost(x, y) {
+    drag.ghost.style.left = (x - drag.grabX) + "px";
+    drag.ghost.style.top = (y - drag.grabY) + "px";
+    var t = destino(x, y);
+    if (drag.over && (!t || drag.over !== t.el)) { drag.over.classList.remove("cal-drop"); drag.over = null; }
+    drag.dest = t;
+    if (t && drag.over !== t.el) { t.el.classList.add("cal-drop"); drag.over = t.el; }
+  }
+
+  function empezarDrag(x, y) {
+    var r = drag.el.getBoundingClientRect();
+    drag.grabX = drag.x0 - r.left; drag.grabY = drag.y0 - r.top; // desde dónde se agarró el evento
+    var g = drag.el.cloneNode(true);
+    g.className += " cal-ghost";
+    g.style.width = r.width + "px"; g.style.height = Math.max(r.height, 20) + "px";
+    g.style.position = "fixed"; g.style.margin = "0"; g.style.right = "auto"; g.style.bottom = "auto";
+    document.body.appendChild(g);
+    drag.ghost = g;
+    drag.activo = true;
+    drag.el.classList.add("cal-arrastrando");
+    tablero.classList.add("cal-dragging");
+    document.body.classList.add("cal-no-select");
+    moverGhost(x, y);
+  }
+
+  function aplicarMovimiento(ev, nuevoInicio) {
+    var viejo = { inicio: ev.inicio, fin: ev.fin };
+    var a = evStart(ev), b = evEnd(ev), todo = !!ev.todo_el_dia;
+    var nb;
+    if (todo) nb = addDays(nuevoInicio, dayDiff(a, b));
+    else nb = new Date(nuevoInicio.getTime() + (b.getTime() - a.getTime()));
+    ev.inicio = fmtInicio(nuevoInicio, todo);
+    ev.fin = fmtInicio(nb, todo);
+    renderBoard();
+    return viejo;
+  }
+
+  function soltar() {
+    var d = drag, t = d && d.dest;
+    var ev = d && d.ev;
+    limpiarDrag();
+    ignorarClick = true;
+    setTimeout(function () { ignorarClick = false; }, 350);
+    if (!ev || !t) { if (ev) toast(ev.todo_el_dia ? "Suelte el evento sobre un día." : "Suelte el evento sobre un día u hora.", true); return; }
+    var a = evStart(ev);
+    if (t.inicio.getTime() === a.getTime()) return; // mismo lugar
+    var viejo = aplicarMovimiento(ev, t.inicio);
+    api("mover", { href: ev.href, uid: ev.uid, inicio: fmtInicio(t.inicio, !!ev.todo_el_dia), todo_el_dia: !!ev.todo_el_dia })
+      .then(function (d2) {
+        var n = d2 && d2.evento;
+        if (n) { ev.inicio = n.inicio; ev.fin = n.fin; ev.href = n.href || ev.href; renderBoard(); }
+        toast("Evento movido al " + t.inicio.getDate() + "/" + pad(t.inicio.getMonth() + 1) + "/" + t.inicio.getFullYear() + ".");
+      })
+      .catch(function (err) {
+        ev.inicio = viejo.inicio; ev.fin = viejo.fin; // revertir
+        renderBoard();
+        toast("No se pudo mover el evento: " + (err && err.message ? err.message : "error de conexión"), true);
+      });
+  }
+
+  tablero.addEventListener("pointerdown", function (e) {
+    if (e.button != null && e.button !== 0) return;
+    var el = e.target.closest(".cal-drag");
+    if (!el || drag) return;
+    var uid = el.getAttribute("data-uid");
+    var ev = eventos.filter(function (x) { return x.uid === uid; })[0];
+    if (!puedeMover(ev)) return;
+    var celda = el.closest("[data-dia]");
+    drag = { el: el, ev: ev, id: e.pointerId, x0: e.clientX, y0: e.clientY, touch: e.pointerType === "touch" || e.pointerType === "pen",
+             activo: false, diaOrigen: celda ? celda.getAttribute("data-dia") : ymd(evStart(ev)), dest: null, over: null };
+    if (drag.touch) { // en touch se arrastra con pulsación larga para no estorbar al scroll
+      drag.timer = setTimeout(function () { if (drag && !drag.activo) { empezarDrag(drag.x0, drag.y0); if (navigator.vibrate) { try { navigator.vibrate(15); } catch (x) {} } } }, 350);
+    }
+  });
+
+  document.addEventListener("pointermove", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.activo) {
+      var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+      if (drag.touch) { if (Math.abs(dx) > 10 || Math.abs(dy) > 10) limpiarDrag(); return; } // se movió antes de la pulsación larga: es scroll
+      if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+      empezarDrag(e.clientX, e.clientY);
+    }
+    e.preventDefault();
+    moverGhost(e.clientX, e.clientY);
+  });
+  document.addEventListener("touchmove", function (e) { if (drag && drag.activo) e.preventDefault(); }, { passive: false });
+  document.addEventListener("pointerup", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.activo) { moverGhost(e.clientX, e.clientY); soltar(); } else limpiarDrag();
+  });
+  document.addEventListener("pointercancel", function (e) { if (drag && e.pointerId === drag.id) limpiarDrag(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && drag) { limpiarDrag(); ignorarClick = true; setTimeout(function () { ignorarClick = false; }, 350); } });
+  tablero.addEventListener("click", function (e) { if (ignorarClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+  tablero.addEventListener("dragstart", function (e) { e.preventDefault(); });
+  tablero.addEventListener("contextmenu", function (e) { if (drag && drag.activo) e.preventDefault(); });
 
   /* personas */
   function permLabel(p) { return p === "edit" ? "Puede editar" : (p === "view" ? "Solo ver" : "—"); }

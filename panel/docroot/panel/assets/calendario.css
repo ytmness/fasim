@@ -61,3 +61,18 @@
 .bk-table th, .bk-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--linea); font-size:13px; }
 .bk-table th { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--gris); }
 .bk-scroll { overflow:auto; }
+
+/* Arrastrar eventos para cambiar su fecha */
+.cal-pill, .cal-ev { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.cal-drag { cursor:grab; }
+.cal-ro { cursor:default; opacity:.92; }
+.cal-arrastrando { opacity:.35; }
+.cal-ghost { z-index:200; pointer-events:none; opacity:.9; box-shadow:0 8px 22px rgba(0,0,0,.28); cursor:grabbing; transform:rotate(-1deg); }
+.cal-ghost.cal-pill { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cal-dragging .cal-pill, .cal-dragging .cal-ev { pointer-events:none; }
+.cal-dragging, .cal-dragging * { cursor:grabbing !important; }
+.cal-month td.cal-drop, .cal-slot.cal-drop, .cal-week-allday > div.cal-drop { background:#fde8ea !important; outline:2px dashed #E11E2E; outline-offset:-2px; }
+body.cal-no-select { -webkit-user-select:none; user-select:none; }
+.cal-toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%,20px); background:#222; color:#fff; font:600 14px/1.35 var(--sans); padding:11px 16px; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.28); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:300; max-width:min(92vw,520px); text-align:center; }
+.cal-toast.on { opacity:1; transform:translate(-50%,0); }
+.cal-toast.mal { background:#E11E2E; }

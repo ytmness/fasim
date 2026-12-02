@@ -10,5 +10,6 @@ Origen en el VPS:
 
 No se incluye: panel.secret, users.htpasswd, usuarios.json, secrets/,
 accesos/, downloads/, once/, ni /var/lib/radicale (eventos).
-El arreglo de borrar/arrastrar del calendario web (dic 2026) aún no está
-en esta copia; se resincronizará cuando se despliegue.
+Arreglo 2026-12-02 (assets ?v=20261202a): borrar eventos con href percent-encoded
+(%40) y arrastrar en mes/semana para cambiar la fecha (acción API mover).
+Respaldo en el VPS: /root/fasim-respaldo-20261202-1852-calendario-fix/

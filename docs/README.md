@@ -1,6 +1,6 @@
 # FASIM — estructura, despliegue y rutas del VPS
 
-Copia de producción tomada el **2 de diciembre de 2026** (solo lectura; no se tocó el servidor al armar este repo). El arreglo de borrar/arrastrar eventos del calendario web aún no está incluido; se resincronizará cuando se despliegue.
+Copia de producción, actualizada el **2 de diciembre de 2026**. El calendario web ya incluye el arreglo de ese día: borrar eventos cuyo href trae `%40` y arrastrar para cambiar la fecha (assets `?v=20261202a`).
 
 Repositorio: https://github.com/ytmness/fasim (rama `main`).
 
@@ -80,7 +80,7 @@ Login Zoho: credenciales en `/etc/fasim-panel/zoho.env` (ver `deploy/env-example
 - Permisos: usar `calendario/radicale/rights.example`. El `rights` real lo genera `fasim-caldav-ctl` desde `usuarios.json` y **no** se sube (contiene las cuentas reales).
 - Secretos que nunca van a git: `/etc/fasim-caldav/panel.secret`, `users.htpasswd`, `usuarios.json`, `secrets/`, `accesos/`, `downloads/`
 - Plantillas: `usuarios.json.example`, `users.htpasswd.example`
-- El código web de esta copia todavía no incluye el arreglo de borrar (href con `%40`) ni arrastrar para cambiar fecha.
+- Borrar acepta hrefs CalDAV con `%40` (UID `…@fasim.com.mx`). Arrastrar un evento a otro día (vista mes o semana) usa la acción API `mover`. Assets: `calendario.js` / `calendario.css` `?v=20261202a`. Respaldo en el VPS: `/root/fasim-respaldo-20261202-1852-calendario-fix/`.
 
 ## Correo (perfiles Apple)
 

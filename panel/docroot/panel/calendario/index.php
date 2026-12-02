@@ -55,14 +55,14 @@ if (function_exists('banco_layout_inicio')) {
     header('Content-Type: text/html; charset=utf-8');
     echo '<!DOCTYPE html><html lang="es-MX"><head><meta charset="UTF-8"><title>Calendario · Panel FASIM</title>'
         . '<link rel="stylesheet" href="/panel/assets/panel.css?v=20261105a">'
-        . '<link rel="stylesheet" href="/panel/assets/calendario.css?v=20261124a"></head><body><main class="content">';
+        . '<link rel="stylesheet" href="/panel/assets/calendario.css?v=20261202a"></head><body><main class="content">';
 }
 
 $eventosJson = json_encode($eventos, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 $calsJson = json_encode($calendarios, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 $usersJson = json_encode($usuarios, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 ?>
-<link rel="stylesheet" href="/panel/assets/calendario.css?v=20261124a">
+<link rel="stylesheet" href="/panel/assets/calendario.css?v=20261202a">
 <div class="cal" data-vista="<?= fasim_panel_h($vista) ?>" data-fecha="<?= fasim_panel_h($cur->format('Y-m-d')) ?>" data-hoy="<?= fasim_panel_h($hoy->format('Y-m-d')) ?>">
   <?php if ($error): ?>
     <section class="card"><h2>No se pudo leer el calendario</h2><p class="desc"><?= fasim_panel_h($error) ?></p></section>
@@ -89,7 +89,7 @@ $usersJson = json_encode($usuarios, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLAS
       </div>
     </div>
     <div id="calBoard" class="cal-board"></div>
-    <p class="cal-hint">Los eventos se guardan en el servidor CalDAV. Si alguien los agrega o cambia en su Mac o iPhone, aquí aparecen al actualizar.</p>
+    <p class="cal-hint">Los eventos se guardan en el servidor CalDAV. Si alguien los agrega o cambia en su Mac o iPhone, aquí aparecen al actualizar. Arrastre un evento a otro día (o a otra hora en la vista Semana) para cambiarle la fecha; en el celular, manténgalo presionado un momento y arrastre.</p>
   </section>
 
   <section class="cal-pane" id="tab-personas">
@@ -203,7 +203,7 @@ $usersJson = json_encode($usuarios, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLAS
 <script type="application/json" id="cal-eventos"><?= $eventosJson !== false ? $eventosJson : '[]' ?></script>
 <script type="application/json" id="cal-calendarios"><?= $calsJson !== false ? $calsJson : '[]' ?></script>
 <script type="application/json" id="cal-usuarios"><?= $usersJson !== false ? $usersJson : '[]' ?></script>
-<script src="/panel/assets/calendario.js?v=20261124b"></script>
+<script src="/panel/assets/calendario.js?v=20261202a"></script>
 <?php
 if (function_exists('banco_layout_fin')) {
     banco_layout_fin();

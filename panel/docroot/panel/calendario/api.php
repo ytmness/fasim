@@ -119,6 +119,17 @@ try {
         fasim_cal_api_ok(['borrado' => true]);
     }
 
+    if ($action === 'mover') {
+        $href = (string)($body['href'] ?? '');
+        $inicio = trim((string)($body['inicio'] ?? ''));
+        $todo = array_key_exists('todo_el_dia', $body) ? !empty($body['todo_el_dia']) : null;
+        if ($href === '' || $inicio === '') {
+            throw new InvalidArgumentException('Faltan datos para mover el evento.');
+        }
+        $ev = fasim_cal_mover($href, $inicio, $todo);
+        fasim_cal_api_ok(['evento' => $ev]);
+    }
+
     if ($action === 'usuarios') {
         $meta = fasim_cal_meta();
         fasim_cal_api_ok($meta);
@@ -192,6 +203,8 @@ try {
     }
 
     fasim_cal_api_err('Acción no reconocida.', 404);
+} catch (FasimCalPermiso $e) {
+    fasim_cal_api_err($e->getMessage(), 403);
 } catch (InvalidArgumentException $e) {
     fasim_cal_api_err($e->getMessage(), 400);
 } catch (Throwable $e) {
