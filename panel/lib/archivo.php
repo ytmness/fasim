@@ -154,13 +154,8 @@ function fa_secciones(): array {
     return [
         '1-antecedentes' => [
             'nombre' => '1. Antecedentes de registro', 'corto' => 'Antecedentes de registro',
-            'desc' => '2022 hacia atrás, sin años', 'archivos' => false, 'extras' => true,
-            'subs' => [
-                'constancia-legitimacion'      => 'Constancia de legitimación',
-                'constancia-representatividad' => 'Constancia de representatividad',
-                'resoluciones-positivas'       => 'Resoluciones positivas',
-                'contratos-anteriores'         => 'Contratos anteriores y acuerdos',
-            ],
+            'desc' => '2022 hacia atrás, sin años. Las subcarpetas se eligen (no vienen todas vacías).',
+            'archivos' => false, 'extras' => true, 'subs' => [],
         ],
         '2-contratos' => [
             'nombre' => '2. Contratos / Revisiones', 'corto' => 'Contratos / Revisiones',
@@ -186,6 +181,31 @@ function fa_secciones(): array {
             'archivos' => true, 'extras' => true, 'subs' => [],
         ],
     ];
+}
+
+/* Catálogo opcional de antecedentes: se activan al crear la empresa o con «Agregar carpetas…». */
+function fa_antecedentes_catalogo(): array {
+    return [
+        'constancia-legitimacion'      => 'Constancia de legitimación',
+        'constancia-representatividad' => 'Constancia de representatividad',
+        'resoluciones-positivas'       => 'Resoluciones positivas',
+        'contratos-anteriores'         => 'Contratos anteriores y acuerdos',
+    ];
+}
+
+function fa_antecedentes_subs(array $emp): array {
+    $cat = fa_antecedentes_catalogo();
+    $out = [];
+    foreach ((array)($emp['antecedentes_subs'] ?? []) as $k) {
+        $k = (string)$k;
+        if (isset($cat[$k])) $out[$k] = $cat[$k];
+    }
+    return $out;
+}
+
+function fa_seccion_subs(string $seccion, array $emp): array {
+    if ($seccion === '1-antecedentes') return fa_antecedentes_subs($emp);
+    return fa_secciones()[$seccion]['subs'] ?? [];
 }
 
 function fa_sub_desc(string $seccion, string $sub): string {
@@ -245,10 +265,12 @@ function fa_tipos_evento(): array {
 /* Nombres de sistema: no pueden usarse como segmento de una carpeta extra. Los choques con carpetas fijas,
    trámites o carpetas extra hermanas se revisan en el nivel donde se crea (fa_extra_slug_libre). */
 function fa_segmentos_reservados(): array {
-    // Incluye claves antiguas (3-ptu, 4-rit, 5-minutas, 6-otros) para no chocar al migrar.
+    // Incluye claves antiguas (3-ptu, 4-rit, 5-minutas, 6-otros) y catálogo de antecedentes.
     return array_merge(
         array_keys(fa_secciones()),
-        ['3-ptu', '4-rit', '5-minutas', '6-otros', 'tmp-subidas', 'papelera', 'docs', 'hashes', 'notas', 'mini']
+        array_keys(fa_antecedentes_catalogo()),
+        array_keys(fa_tramite_subs()),
+        ['3-ptu', '4-rit', '5-minutas', '6-otros', 'tmp-subidas', 'papelera', 'docs', 'hashes', 'notas', 'mini', 'ptu', 'rit']
     );
 }
 
@@ -473,6 +495,15 @@ function fa_empresa_normalizar(array $emp): array {
     if (!isset($emp['tramites']) || !is_array($emp['tramites'])) $emp['tramites'] = [];
     if (!isset($emp['anios_extra']) || !is_array($emp['anios_extra'])) $emp['anios_extra'] = [];
     $emp['anios_extra'] = array_values(array_unique(array_map('intval', $emp['anios_extra'])));
+    if (array_key_exists('antecedentes_subs', $emp)) {
+        $cat = fa_antecedentes_catalogo();
+        $subs = [];
+        foreach ((array)$emp['antecedentes_subs'] as $k) {
+            $k = (string)$k;
+            if (isset($cat[$k]) && !in_array($k, $subs, true)) $subs[] = $k;
+        }
+        $emp['antecedentes_subs'] = $subs;
+    }
     return $emp;
 }
 
@@ -552,12 +583,18 @@ function fa_dir_empresa(string $e): string {
     return FA_DIR . '/docs/' . $e;
 }
 
-function fa_crear_empresa(string $nombre, string $alias = ''): array {
+function fa_crear_empresa(string $nombre, string $alias = '', array $antecedentes = []): array {
     $nombre = fa_limpiar_texto($nombre, 60);
     $slug = fa_slug($nombre);
     if ($nombre === '' || $slug === '') throw new InvalidArgumentException('Escribe el nombre de la empresa.');
     if (in_array($slug, ['_carpetas', 'docs', 'papelera'], true)) throw new InvalidArgumentException('Ese nombre no es válido.');
-    return fa_con_candado(function () use ($nombre, $slug, $alias) {
+    $cat = fa_antecedentes_catalogo();
+    $subs = [];
+    foreach ($antecedentes as $k) {
+        $k = (string)$k;
+        if (isset($cat[$k]) && !in_array($k, $subs, true)) $subs[] = $k;
+    }
+    return fa_con_candado(function () use ($nombre, $slug, $alias, $subs) {
         $e = fa_estructura();
         foreach ($e['empresas'] as $x) if ($x['slug'] === $slug) throw new InvalidArgumentException('Esa empresa ya existe.');
         if (is_dir(fa_dir_empresa($slug))) throw new InvalidArgumentException('Ya hay una carpeta con ese nombre. Elige otro.');
@@ -565,12 +602,38 @@ function fa_crear_empresa(string $nombre, string $alias = ''): array {
         $nueva = fa_empresa_normalizar([
             'slug' => $slug, 'nombre' => $nombre, 'alias' => fa_limpiar_texto($alias, 120),
             'creado' => fa_ahora()->format('Y-m-d H:i:s'), 'creado_por' => $id['correo'],
-            'tramites' => [], 'anios_extra' => [],
+            'tramites' => [], 'anios_extra' => [], 'antecedentes_subs' => $subs,
         ]);
         $e['empresas'][] = $nueva;
-        fa_asegurar_secciones($slug);
+        fa_asegurar_secciones($slug, $nueva);
         fa_guardar_estructura($e);
         return $nueva;
+    });
+}
+
+/* Activa subcarpetas de antecedentes (opción múltiple). Sólo agrega; no borra las que ya existen. */
+function fa_activar_antecedentes(string $e, array $slugs): array {
+    $id = fa_identidad();
+    if (!fa_puede_editar($e)) throw new RuntimeException('Sólo el titular o el administrador pueden agregar carpetas de antecedentes.');
+    $cat = fa_antecedentes_catalogo();
+    $pedir = [];
+    foreach ($slugs as $k) {
+        $k = (string)$k;
+        if (isset($cat[$k]) && !in_array($k, $pedir, true)) $pedir[] = $k;
+    }
+    if (!$pedir) throw new InvalidArgumentException('Elige al menos una carpeta de antecedentes.');
+    return fa_con_candado(function () use ($e, $pedir, $cat) {
+        return fa_editar_empresa($e, function (array &$emp) use ($e, $pedir, $cat) {
+            $tiene = (array)($emp['antecedentes_subs'] ?? []);
+            foreach ($pedir as $k) {
+                if (!in_array($k, $tiene, true)) $tiene[] = $k;
+                fa_mkdir(fa_dir_empresa($e) . '/1-antecedentes/' . $k);
+            }
+            $emp['antecedentes_subs'] = $tiene;
+            $out = [];
+            foreach ($tiene as $k) if (isset($cat[$k])) $out[$k] = $cat[$k];
+            return ['antecedentes_subs' => $tiene, 'nombres' => $out];
+        });
     });
 }
 
@@ -626,23 +689,65 @@ function fa_secciones_desactualizadas(string $e): bool {
     return false;
 }
 
-function fa_asegurar_secciones(string $e): void {
+function fa_asegurar_secciones(string $e, ?array $emp = null): void {
     // Estructura previa: 3-ptu y 4-rit sueltas → 3-ptu-rit/{ptu,rit}; 5-minutas→4; 6-otros→5.
     fa_migrar_ruta_seccion($e, '3-ptu', '3-ptu-rit/ptu');
     fa_migrar_ruta_seccion($e, '4-rit', '3-ptu-rit/rit');
     fa_migrar_ruta_seccion($e, '5-minutas', '4-minutas');
     fa_migrar_ruta_seccion($e, '6-otros', '5-otros');
+    $emp = $emp ?? fa_empresa($e);
     foreach (fa_secciones() as $k => $s) {
         fa_mkdir(fa_dir_empresa($e) . '/' . $k);
-        foreach (array_keys($s['subs']) as $sub) fa_mkdir(fa_dir_empresa($e) . '/' . $k . '/' . $sub);
+        foreach (array_keys(fa_seccion_subs($k, $emp ?: ['antecedentes_subs' => []])) as $sub) {
+            fa_mkdir(fa_dir_empresa($e) . '/' . $k . '/' . $sub);
+        }
     }
+}
+
+/* Migra antecedentes fijos antiguos → lista opcional por empresa (solo conserva carpetas con archivos). */
+function fa_migrar_antecedentes_opcionales(string $e): void {
+    $emp = fa_empresa($e);
+    if (!$emp) return;
+    if (array_key_exists('antecedentes_subs', $emp) && is_array($emp['antecedentes_subs'])) {
+        // Ya migrada: sólo asegura dirs de las activas.
+        foreach (array_keys(fa_antecedentes_subs($emp)) as $sub) fa_mkdir(fa_dir_empresa($e) . '/1-antecedentes/' . $sub);
+        return;
+    }
+    $cat = fa_antecedentes_catalogo();
+    $base = fa_dir_empresa($e) . '/1-antecedentes';
+    $activas = [];
+    foreach ($cat as $k => $_nom) {
+        $dir = $base . '/' . $k;
+        if (!is_dir($dir)) continue;
+        [$n] = fa_conteo_rec($dir);
+        if ($n > 0) $activas[] = $k;
+        else {
+            // Carpeta vacía del modelo viejo: se elimina para no mostrar huecos.
+            $vacia = true;
+            foreach (scandir($dir) ?: [] as $f) {
+                if ($f === '.' || $f === '..') continue;
+                $vacia = false;
+                break;
+            }
+            if ($vacia) @rmdir($dir);
+        }
+    }
+    fa_editar_empresa($e, function (array &$em) use ($activas) {
+        $em['antecedentes_subs'] = $activas;
+    });
+    foreach ($activas as $sub) fa_mkdir($base . '/' . $sub);
 }
 
 /* Para empresas ya creadas: migra y completa carpetas si hace falta (con candado). */
 function fa_preparar_empresa(string $e): void {
     if ($e === '' || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $e)) return;
-    if (!fa_secciones_desactualizadas($e)) return;
-    fa_con_candado(function () use ($e) { fa_asegurar_secciones($e); });
+    $emp = fa_empresa($e);
+    $migAnte = $emp && !array_key_exists('antecedentes_subs', $emp);
+    if (!fa_secciones_desactualizadas($e) && !$migAnte) return;
+    fa_con_candado(function () use ($e, $migAnte) {
+        if ($migAnte) fa_migrar_antecedentes_opcionales($e);
+        if (fa_secciones_desactualizadas($e)) fa_asegurar_secciones($e);
+    });
 }
 
 /* ---------- Trámites (dentro de un año de "2. Contratos / Revisiones") ---------- */
@@ -762,8 +867,8 @@ function fa_nodo(string $e, string $c, ?array $emp = null): array {
         } elseif ($n['tipo'] === 'seccion' && $n['seccion'] === '2-contratos' && ctype_digit($s)) {
             if (!ctype_digit($s) || !fa_anio_valido($emp, (int)$s)) throw new InvalidArgumentException('Ese año no está abierto.');
             $sig = ['tipo' => 'anio', 'anio' => (int)$s, 'nombre' => $s, 'archivos' => false, 'extras' => true];
-        } elseif ($n['tipo'] === 'seccion' && isset($secs[$n['seccion']]['subs'][$s])) {
-            $sig = ['tipo' => 'sub', 'sub' => $s, 'nombre' => $secs[$n['seccion']]['subs'][$s], 'archivos' => true, 'extras' => true];
+        } elseif ($n['tipo'] === 'seccion' && isset(fa_seccion_subs($n['seccion'], $emp)[$s])) {
+            $sig = ['tipo' => 'sub', 'sub' => $s, 'nombre' => fa_seccion_subs($n['seccion'], $emp)[$s], 'archivos' => true, 'extras' => true];
         } elseif ($n['tipo'] === 'anio' && ($t = fa_tramite($emp, $n['anio'], $s))) {
             $sig = ['tipo' => 'tramite', 'tramite' => $t, 'nombre' => fa_tramite_titulo($t), 'archivos' => false, 'extras' => true];
         } elseif ($n['tipo'] === 'tramite' && isset(fa_tramite_subs()[$s])) {
@@ -814,7 +919,7 @@ function fa_hijos_fijos(array $n): array {
     } elseif ($n['tipo'] === 'seccion' && $n['seccion'] === '2-contratos') {
         foreach (fa_anios_empresa($n['emp']) as $a) $out[] = [(string)$a, (string)$a, 'anio', ''];
     } elseif ($n['tipo'] === 'seccion') {
-        foreach (fa_secciones()[$n['seccion']]['subs'] as $k => $nom) $out[] = [$k, $nom, 'sub', fa_sub_desc($n['seccion'], $k)];
+        foreach (fa_seccion_subs($n['seccion'], $n['emp']) as $k => $nom) $out[] = [$k, $nom, 'sub', fa_sub_desc($n['seccion'], $k)];
     } elseif ($n['tipo'] === 'anio') {
         foreach (fa_tramites($n['emp'], $n['anio']) as $t) $out[] = [(string)$t['id'], fa_tramite_titulo($t), 'tramite', ''];
     } elseif ($n['tipo'] === 'tramite') {
@@ -2042,7 +2147,7 @@ function fa_resumen_empresa(array $emp): array {
         $out['secciones'][] = ['c' => $k, 'nombre' => $s['nombre'], 'n' => $n];
         $out['archivos'] += $n;
     }
-    foreach (fa_secciones()['1-antecedentes']['subs'] as $k => $nom) {
+    foreach (fa_antecedentes_subs($emp) as $k => $nom) {
         [$n] = fa_conteo_rec($base . '/1-antecedentes/' . $k);
         $out['antecedentes'][] = ['c' => '1-antecedentes/' . $k, 'nombre' => $nom, 'n' => $n];
     }
@@ -2074,7 +2179,7 @@ function fa_semaforo_empresa(array $emp, ?array $resumen = null): array {
     $listos = 0;
     $total = 0;
 
-    foreach (fa_secciones()['1-antecedentes']['subs'] as $k => $_nom) {
+    foreach (fa_antecedentes_subs($emp) as $k => $_nom) {
         $total++;
         if ($r) {
             foreach ($r['antecedentes'] as $a) if ($a['c'] === '1-antecedentes/' . $k) { if ($a['n']) $listos++; continue 2; }

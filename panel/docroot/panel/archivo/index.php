@@ -19,6 +19,7 @@ if ($E !== '') {
 }
 if ($emp) {
     fa_preparar_empresa($E);
+    $emp = fa_empresa($E) ?: $emp; /* refresca tras migrar antecedentes opcionales */
     $C = fa_c_alias_legacy($C);
     try { $nodo = fa_nodo($E, $C, $emp); }
     catch (Throwable $ex) { $error = 'Esa carpeta no existe (o ya no está en este lugar).'; $C = ''; $nodo = fa_nodo($E, '', $emp); }
@@ -214,6 +215,15 @@ elseif ($nivel === 'anio' && $puede) { $etiquetaNueva = 'Nuevo trámite'; $accio
 elseif ($nivel === 'extra' && $extraActual && fa_puede_gestionar_extra($extraActual, $yo)) { $etiquetaNueva = 'Nueva subcarpeta'; $accionNueva = 'crear_extra'; }
 elseif ($nodo && $nodo['extras'] && $nivel !== 'extra' && fa_puede_crear_extra($E, $yo)) { $etiquetaNueva = 'Carpeta extra'; $accionNueva = 'crear_extra'; }
 $puedeAbrirAnio = $emp && $nivel === 'seccion' && $nodo['seccion'] === '2-contratos' && !empty($yo['admin']) && fa_via_es_zoho($yo);
+$anteCat = fa_antecedentes_catalogo();
+$anteActivas = $emp ? fa_antecedentes_subs($emp) : [];
+$anteFaltan = [];
+if ($emp && $nivel === 'seccion' && ($nodo['seccion'] ?? '') === '1-antecedentes' && $puede) {
+    foreach ($anteCat as $ak => $anom) {
+        if (!isset($anteActivas[$ak])) $anteFaltan[$ak] = $anom;
+    }
+}
+$puedeAgregarAnte = $anteFaltan !== [];
 
 $accionesEmpresa = $emp ? [
     ['Calendario', '/panel/archivo/calendario.php?' . http_build_query(['e' => $E])],
@@ -271,7 +281,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 <title><?= fa_h($titulo) ?> · Archivo · Panel FASIM</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="/panel/assets/panel.css?v=20261124s">
-<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261202r">
+<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261202s">
 <script>try{var v=localStorage.getItem('fa_vista');if(v==='lista'||v==='iconos')document.documentElement.setAttribute('data-vista',v);var s=localStorage.getItem('fa_lateral');if(s==='0')document.documentElement.setAttribute('data-lateral','0');}catch(e){}</script>
 </head>
 <body data-token="<?= fa_h($token) ?>" data-max="<?= FA_MAX_BYTES ?>" data-puede="<?= $puede ? '1' : '0' ?>" data-admin="<?= $yo['admin'] ? '1' : '0' ?>" data-nivel="<?= fa_h($nivel) ?>" data-padre="<?= fa_h($padreUrl) ?>" data-titular="<?= fa_h($titNombre($titular)) ?>" data-e="<?= fa_h($E) ?>" data-c="<?= fa_h($C) ?>">
@@ -344,6 +354,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
               <button type="button" class="fd-tb" data-vista="lista" title="Ver como lista" aria-label="Lista"><?= fa_svg('i-list') ?></button>
             </div>
             <?php if ($esCarpetaDocs && $puede): ?><button type="button" class="fd-tb txt" id="fdSubir" title="Subir documentos"><?= fa_svg('i-up') ?><span>Subir</span></button><?php endif; ?>
+            <?php if ($puedeAgregarAnte): ?><button type="button" class="fd-tb txt" id="fdAnte"><?= fa_svg('i-plus') ?><span>Carpetas de antecedentes</span></button><?php endif; ?>
             <?php if ($etiquetaNueva !== ''): ?><button type="button" class="fd-tb txt" id="fdNueva"><?= fa_svg('i-plus') ?><span><?= fa_h($etiquetaNueva) ?></span></button><?php endif; ?>
             <?php if ($puedeAbrirAnio): ?><button type="button" class="fd-tb txt" id="fdAnio" title="Sólo el administrador; los años hasta <?= (int)$anioActual ?> aparecen solos"><?= fa_svg('i-plus') ?><span>Abrir año futuro</span></button><?php endif; ?>
             <button type="button" class="fd-tb txt" id="fdPend" title="Qué falta por subir"><?= fa_svg('i-list2') ?><span>Pendientes</span></button>
@@ -570,6 +581,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
                       'crear_tramite' => 'Registró trámite', 'renombrar_tramite' => 'Cambió descripción del trámite', 'checklist' => 'Marcó requisito',
                       'nota_nueva' => 'Escribió nota', 'nota_ocultar' => 'Quitó nota', 'migracion_v2' => 'Migración a estructura v2',
                       'crear_extra' => 'Creó carpeta extra', 'renombrar_extra' => 'Renombró carpeta extra', 'mover_extra' => 'Movió carpeta extra',
+                      'activar_antecedentes' => 'Agregó carpetas de antecedentes',
                       'cambiar_titular' => 'Cambió titular', 'evento_nuevo' => 'Agregó evento', 'evento_borrar' => 'Quitó evento']; ?>
             <div class="fd-panel">
               <h2>Bitácora de <?= fa_h($emp['nombre']) ?></h2>
@@ -651,6 +663,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
   $pendEmps = $emp ? [$emp] : $arbol;
   foreach ($pendEmps as $x):
     fa_preparar_empresa($x['slug']);
+    $x = fa_empresa($x['slug']) ?: $x;
     $r = fa_resumen_empresa($x);
     $tx = fa_titular($x['slug']);
     $xs = $x['slug'];
@@ -765,7 +778,13 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
     <?php if ($accionNueva === 'crear_empresa'): ?>
       <label>Nombre de la empresa <input name="nombre" required maxlength="60" placeholder="Ej. TNC" autocomplete="off"></label>
       <label>Otros nombres (opcional, separados por coma) <input name="alias" maxlength="120" autocomplete="off"></label>
-      <p class="desc small">Si entras con Zoho, tú quedas como titular. El administrador también puede asignarlo después. Si una empresa tiene varias unidades, regístralas como empresas separadas o usa «Otros documentos».</p>
+      <fieldset class="fd-checks">
+        <legend>Antecedentes de registro (elige las que apliquen)</legend>
+        <?php foreach ($anteCat as $ak => $anom): ?>
+          <label><input type="checkbox" name="antecedentes[]" value="<?= fa_h($ak) ?>"> <?= fa_h($anom) ?></label>
+        <?php endforeach; ?>
+      </fieldset>
+      <p class="desc small">No se crean vacías: sólo las que marques. Después puedes agregar más desde Antecedentes. Si entras con Zoho, tú quedas como titular.</p>
     <?php elseif ($accionNueva === 'crear_tramite'): ?>
       <input type="hidden" name="e" value="<?= fa_h($E) ?>"><input type="hidden" name="anio" value="<?= (int)$nodo['anio'] ?>">
       <label>Tipo de trámite <select name="tipo" required><?php foreach ($tiposT as $tk => $tn): ?><option value="<?= fa_h($tk) ?>"><?= fa_h($tn) ?></option><?php endforeach; ?></select></label>
@@ -789,6 +808,23 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
     <label>Año <input name="anio" type="number" min="<?= (int)$anioActual + 1 ?>" max="<?= FA_ANIO_MAX ?>" required value="<?= (int)$anioActual + 1 ?>"></label>
     <p class="desc small">Los años de <?= FA_ANIO_INICIAL ?> a <?= (int)$anioActual ?> ya aparecen solos y el 1 de enero aparece el año nuevo. Esto sólo sirve para adelantar un año futuro.</p>
     <div class="fd-dlg-f"><button type="button" class="btn btn-ghost" data-cerrar>Cancelar</button><button type="submit" class="btn btn-rojo">Abrir año</button></div>
+  </form>
+</dialog>
+<?php endif; ?>
+
+<?php if ($puedeAgregarAnte): ?>
+<dialog class="fd-dlg" id="dlgAnte">
+  <div class="fd-dlg-h"><h2>Carpetas de antecedentes</h2><button type="button" class="fd-x" data-cerrar aria-label="Cerrar">×</button></div>
+  <form class="fd-dlg-b fd-form" data-accion="activar_antecedentes">
+    <input type="hidden" name="e" value="<?= fa_h($E) ?>">
+    <fieldset class="fd-checks">
+      <legend>Elige una o varias (opción múltiple)</legend>
+      <?php foreach ($anteFaltan as $ak => $anom): ?>
+        <label><input type="checkbox" name="antecedentes[]" value="<?= fa_h($ak) ?>"> <?= fa_h($anom) ?></label>
+      <?php endforeach; ?>
+    </fieldset>
+    <p class="desc small">Sólo se crean las que marques. Las que ya existen no aparecen aquí.</p>
+    <div class="fd-dlg-f"><button type="button" class="btn btn-ghost" data-cerrar>Cancelar</button><button type="submit" class="btn btn-rojo">Crear</button></div>
   </form>
 </dialog>
 <?php endif; ?>
@@ -831,7 +867,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 
 <?php fasim_panel_shell_close(); ?>
 <div class="toast" id="toast"></div>
-<script src="/panel/assets/archivo.js?v=20261202r"></script>
+<script src="/panel/assets/archivo.js?v=20261202s"></script>
 <?php fasim_panel_sidebar_script(); ?>
 <script type="application/json" id="fdMasJson"><?= json_encode($accionesEmpresa, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 <script type="application/json" id="faTiposTramiteJson"><?= json_encode($tiposT, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>

@@ -219,7 +219,7 @@
     return asistentePaso({
       titulo: 'Empresa creada',
       paso: 'Paso 1 de 3',
-      texto: '«' + emp.nombre + '» ya está en el Archivo con sus carpetas. ¿Quieres registrar un trámite ahora para ir marcando qué requisitos aplican?',
+      texto: '«' + emp.nombre + '» ya está en el Archivo. Las carpetas de antecedentes sólo se crearon si las marcaste. ¿Quieres registrar un trámite ahora para ir marcando qué requisitos aplican?',
       botones: [
         { label: 'Sí, registrar trámite', valor: 'si', primario: true },
         { label: 'Ahora no', valor: 'no' }
@@ -300,6 +300,11 @@
           toast('Empresa creada' + (j.titular_auto ? ' · quedaste como titular' : ''));
           return asistenteTrasEmpresa(j.empresa);
         }
+        if (accion === 'activar_antecedentes') {
+          toast('Carpetas de antecedentes listas');
+          recargar();
+          return;
+        }
         if (accion === 'crear_tramite' && j.tramite && j.c) {
           var eSlug = (fd.get('e') || E_ACT || '').toString();
           toast('Trámite creado. Vamos requisito por requisito.');
@@ -316,6 +321,8 @@
   if (btnNueva && dlgNueva) btnNueva.addEventListener('click', function () { dlgNueva.showModal(); var i = $('input:not([type=hidden])', dlgNueva); if (i) i.focus(); });
   var dlgAnio = $('#dlgAnio'), btnAnio = $('#fdAnio');
   if (btnAnio && dlgAnio) btnAnio.addEventListener('click', function () { dlgAnio.showModal(); var i = $('input[name=anio]', dlgAnio); if (i) i.focus(); });
+  var dlgAnte = $('#dlgAnte'), btnAnte = $('#fdAnte');
+  if (btnAnte && dlgAnte) btnAnte.addEventListener('click', function () { dlgAnte.showModal(); });
   var dlgPend = $('#dlgPend'), btnPend = $('#fdPend');
   if (btnPend && dlgPend) btnPend.addEventListener('click', function () { dlgPend.showModal(); });
   var dlgTitular = $('#dlgTitular'), btnTitular = $('#fdTitularBtn');

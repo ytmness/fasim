@@ -191,6 +191,10 @@ html[data-lateral="0"] .fd-side{display:none}
 .fd-form label[hidden]{display:none!important}
 .fd-form input{width:100%;font:500 14px/1.2 var(--sans);padding:9px 10px;border:1.5px solid var(--linea);border-radius:6px}
 .fd-form input:focus{outline:none;border-color:var(--fd-azul)}
+.fd-form .fd-checks{border:0;margin:0 0 12px;padding:0;min-width:0}
+.fd-form .fd-checks legend{font:600 12px/1.2 var(--sans);color:var(--gris);margin:0 0 8px;padding:0}
+.fd-form .fd-checks label{flex-direction:row;align-items:flex-start;gap:8px;font:500 13px/1.35 var(--sans);color:var(--texto);margin:0 0 6px;cursor:pointer}
+.fd-form .fd-checks input[type=checkbox]{width:auto;margin:2px 0 0;padding:0;flex:0 0 auto;accent-color:var(--rojo,#c41230)}
 .fd-dlg-f{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 .fd-dlg .btn.peligro{background:#c62828;color:#fff}
 .fa-ck-h-acc{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

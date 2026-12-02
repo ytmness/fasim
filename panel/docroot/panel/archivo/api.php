@@ -79,9 +79,14 @@ try {
 
     if ($accion === 'crear_empresa') {
         if (!fa_puede_crear_empresa($id)) fa_api_err('Inicia sesión con tu cuenta @fasim.com.mx para crear una empresa.', 403);
-        $emp = fa_crear_empresa((string)($_POST['nombre'] ?? ''), (string)($_POST['alias'] ?? ''));
+        $ants = $_POST['antecedentes'] ?? [];
+        if (!is_array($ants)) $ants = ($ants !== '' && $ants !== null) ? [(string)$ants] : [];
+        $emp = fa_crear_empresa((string)($_POST['nombre'] ?? ''), (string)($_POST['alias'] ?? ''), $ants);
         $auto = fa_auto_titular_si_corresponde($emp['slug']);
-        fa_bitacora('crear_empresa', $emp['slug'], $emp['slug'], ['nombre' => $emp['nombre'], 'titular_auto' => $auto]);
+        fa_bitacora('crear_empresa', $emp['slug'], $emp['slug'], [
+            'nombre' => $emp['nombre'], 'titular_auto' => $auto,
+            'antecedentes' => $emp['antecedentes_subs'] ?? [],
+        ]);
         fa_api_ok(['empresa' => $emp, 'titular' => fa_titular($emp['slug']), 'titular_auto' => $auto]);
     }
 
@@ -163,6 +168,14 @@ try {
         $marca = fa_a_papelera_carpeta($e, $c);
         fa_bitacora('papelera_carpeta', $e, $c === '' ? $e : $e . '/' . $c, ['papelera' => $marca, 'tipo' => $tipo]);
         fa_api_ok(['papelera' => $marca, 'tipo' => $tipo]);
+    }
+
+    if ($accion === 'activar_antecedentes') {
+        $ants = $_POST['antecedentes'] ?? [];
+        if (!is_array($ants)) $ants = ($ants !== '' && $ants !== null) ? [(string)$ants] : [];
+        $res = fa_activar_antecedentes($e, $ants);
+        fa_bitacora('activar_antecedentes', $e, $e . '/1-antecedentes', ['antecedentes' => $res['antecedentes_subs'] ?? []]);
+        fa_api_ok($res);
     }
 
     if ($accion === 'crear_extra') {
