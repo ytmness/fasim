@@ -1,0 +1,65 @@
+/* Se carga al final para que el menú del panel no lo pisen estilos de otras apps. */
+.sidebar .nav{
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  justify-content:flex-start;
+  gap:4px;
+  height:auto;
+  min-height:0;
+  flex:1 1 auto;
+  overflow:auto;
+  -webkit-overflow-scrolling:touch;
+}
+.sidebar .nav a,
+.sidebar .nav .item{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:11px 12px;
+  border-radius:8px;
+  color:var(--texto-claro);
+  font:600 13px/1.2 var(--sans);
+  text-decoration:none;
+  height:auto;
+  width:auto;
+  background:transparent;
+}
+.sidebar .nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+.sidebar .nav a.active{background:var(--rojo);color:#fff}
+.sidebar .nav .item.disabled{opacity:.45;cursor:not-allowed}
+.sidebar .nav .section{
+  margin:16px 8px 6px;
+  font:700 10px/1 var(--sans);
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:#8a8a8a;
+}
+.sidebar .nav .badge{
+  margin-left:auto;
+  font:700 10px/1 var(--sans);
+  padding:4px 7px;
+  border-radius:999px;
+  background:rgba(255,255,255,.1);
+  color:#ddd;
+}
+.sidebar .brand .logo{width:132px}
+
+/* El header público de confirmaciones no debe tapar el menú ni toda la pantalla. */
+.layout .main > .header,
+.layout .main .header.solid,
+.layout .main .header{
+  position:sticky;
+  top:0;
+  inset:auto;
+  z-index:10;
+}
+
+/* En confirmaciones, el menú y el pie del sitio público no van en el panel interno. */
+.layout .main > .header,
+.layout .main > .footer{
+  display:none;
+}
+.layout .main > .pan{
+  padding-top:8px;
+}

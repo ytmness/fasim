@@ -1,0 +1,186 @@
+.content.gj{max-width:1400px;display:flex;flex-direction:column;gap:14px}
+.gj-stats{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.gj-stats .stat{background:var(--blanco);box-shadow:0 6px 24px rgba(0,0,0,.06)}
+.stat.warn .num{color:#C77700}.stat.danger .num{color:var(--rojo-osc)}
+@media(max-width:900px){.gj-stats{grid-template-columns:repeat(3,1fr)}}
+.gj-lines{min-height:0;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--linea);background:var(--blanco);border-radius:999px;padding:8px 12px;font:600 12px/1 var(--sans);cursor:pointer;color:var(--tinta)}
+.chip small{font-weight:500;color:var(--gris)}
+.chip.on{border-color:var(--rojo);background:rgba(225,30,46,.07);color:var(--rojo-osc)}
+.dot{width:8px;height:8px;border-radius:50%;background:#bbb;display:inline-block}
+.dot.ok{background:#1E9E5A}.dot.pend{background:#E0A100}
+.gj-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gj-filters input[type=search],.gj-filters select,.asesor-box input{font:500 13px/1 var(--sans);padding:9px 10px;border:1.5px solid var(--linea);border-radius:6px;background:var(--blanco)}
+.gj-filters input[type=search]{min-width:220px;flex:1}
+.ck{display:inline-flex;gap:6px;align-items:center;font:600 13px/1 var(--sans);color:var(--gris)}
+.asesor-box{display:flex;gap:8px;align-items:center;font:600 12px/1 var(--sans);color:var(--gris)}
+.asesor-box input{width:150px}
+.live{color:#1E9E5A;font-weight:600}.live.off{color:var(--rojo)}
+.live::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:middle}
+.gj-split{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:14px;min-height:560px}
+.gj-list,.gj-thread{padding:0;gap:0;min-height:560px;overflow:hidden}
+.gj-list-head{padding:12px 16px;border-bottom:1px solid var(--linea);font-size:13px;color:var(--gris)}
+.rows{overflow:auto;max-height:72vh}
+.rows .pad{padding:16px}
+.rowc{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--linea);background:transparent;padding:12px 16px;cursor:pointer;font:inherit;color:inherit}
+.rowc:hover{background:var(--hueso)}.rowc.sel{background:rgba(225,30,46,.06);box-shadow:inset 3px 0 0 var(--rojo)}
+.rowc .l1{display:flex;gap:8px;align-items:baseline}.rowc .tel{font-weight:700}.rowc .nm{color:var(--gris);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rowc .when{margin-left:auto;font-size:11px;color:var(--gris);white-space:nowrap}
+.rowc .l2{font-size:13px;color:var(--gris);margin:4px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;gap:5px}
+.tag{font:700 10px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:999px;background:var(--hueso);color:var(--gris)}
+.tag.en_curso{background:#E6F0FF;color:#1D4ED8}.tag.completada{background:#E3F6EC;color:#157347}.tag.baja{background:#EEE;color:#555}
+.tag.omitida{background:#F4F4F4;color:#777}.tag.contacto{background:#FFF1D6;color:#9A5B00}.tag.alerta{background:#FDE2E4;color:var(--rojo-osc)}
+.tag.humano{background:var(--carbon);color:#fff}.tag.linea{background:transparent;border:1px solid var(--linea)}
+.gj-thread .empty{display:grid;place-items:center;height:100%;padding:30px}
+#thread{display:flex;flex-direction:column;height:100%;max-height:80vh}
+.th-head{display:flex;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--linea)}
+.th-head h2{margin:0;font-size:18px}.th-who{flex:1;min-width:0}.th-who .desc{font-size:12px}
+.th-actions{display:flex;gap:8px}.back{display:none}
+.th-flags{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px 0}
+.answers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px 16px;border-bottom:1px solid var(--linea)}
+.ans{background:var(--hueso);border-radius:8px;padding:9px 10px;font-size:13px;min-width:0}
+.ans b{display:block;font:700 10px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--gris);margin-bottom:5px}
+.ans span{white-space:pre-wrap;word-break:break-word}.ans .none{color:#aaa}
+@media(max-width:1100px){.answers{grid-template-columns:repeat(2,1fr)}}
+.msgs{flex:1;overflow:auto;padding:14px 16px;background:#EFEAE2;display:flex;flex-direction:column;gap:6px;min-height:260px}
+.bub{max-width:78%;padding:8px 10px 6px;border-radius:10px;font-size:14px;line-height:1.38;box-shadow:0 1px 1px rgba(0,0,0,.08);white-space:pre-wrap;word-break:break-word}
+.bub.in{align-self:flex-start;background:#fff}
+.bub.out{align-self:flex-end;background:#DCF8C6}.bub.out.asesor{background:#D6E8FF}
+.bub.fail{outline:2px solid var(--rojo)}
+.bub .meta{display:block;font-size:10.5px;color:#667;margin-top:3px;text-align:right}
+.composer{border-top:1px solid var(--linea);padding:10px 12px;background:var(--blanco)}
+.composer .row{display:flex;gap:8px;align-items:flex-end}
+.composer textarea{flex:1;resize:vertical;font:400 14px/1.4 var(--sans);padding:9px 10px;border:1.5px solid var(--linea);border-radius:8px;min-height:44px}
+.composer .small{font-size:12px;margin:0 0 6px}
+.toast.err{background:var(--rojo-osc)}
+@media(max-width:900px){
+  .gj-split{grid-template-columns:1fr}
+  .gj-split.open .gj-list{display:none}.gj-split:not(.open) .gj-thread{display:none}
+  .back{display:inline-flex}.bub{max-width:90%}
+}
+
+/* v2: estado principal + secundarios discretos */
+.tags{align-items:center}
+.tag.main{font-size:10.5px}
+.tag.pendiente{background:#F4F4F4;color:#666}
+.tag.por_tomar{background:#FFF1D6;color:#9A5B00}
+.tag.en_atencion{background:var(--carbon);color:#fff}
+.tag.atendida{background:#EAF4EE;color:#2F6B47}
+.sub{font-size:11px;color:var(--gris)}
+.sub.linea{margin-left:auto;opacity:.8}
+.alert-ico{font-size:12px;line-height:1;color:var(--rojo-osc);cursor:help}
+.th-flags{align-items:center}
+.th-flags .hist{flex-basis:100%;font-size:11.5px;color:var(--gris)}
+.resumen{border-bottom:1px solid var(--linea)}
+.resumen summary{cursor:pointer;padding:9px 16px;font:700 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--gris)}
+.resumen .answers{border-bottom:0;padding-top:0}
+/* hilo tipo chat: cada mensaje en su propia burbuja */
+.msgs{gap:4px}
+.msgline{display:flex;width:100%}
+.msgline.in{justify-content:flex-start}.msgline.out{justify-content:flex-end}
+.bub{display:block;max-width:75%;white-space:normal}
+.bub .who{font:700 11px/1.2 var(--sans);color:#4A6A55;margin-bottom:2px}
+.bub.in .who{color:#8A5A00}.bub.asesor .who{color:#1D4ED8}
+.bub .txt{white-space:pre-wrap;word-break:break-word}
+.bub .meta{display:block;font-size:10.5px;color:#667;margin-top:2px;text-align:right}
+
+/* ===== v5 (20261109f): layout adaptativo del hilo =====
+   - el alto del bloque lista+chat lo calcula granja.js (--gj-alto = espacio visible real bajo los filtros)
+   - el hilo es una columna flex; encabezado, flags y resumen ENVUELVEN (nada de ellipsis ni recortes)
+   - el resumen tiene tope relativo al alto del hilo (cqh) y scroll propio si es largo
+   - los mensajes se quedan con todo lo que sobra y nunca bajan de ~45% del hilo
+   - el composer siempre entero abajo */
+.gj [hidden]{display:none!important}
+.content.gj{max-width:min(1680px,100%);padding:clamp(10px,1.4vw,22px);gap:clamp(8px,1vh,14px)}
+.gj-stats{gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr))}
+.gj-stats .stat{padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gj-stats .stat .lbl{margin:0}
+.gj-stats .stat .num{font-size:clamp(16px,1.5vw,20px)}
+.gj-filters input[type=search],.gj-filters select{padding:7px 10px}
+
+.gj-split{height:var(--gj-alto,calc(100dvh - 12rem));min-height:min(34rem,85dvh);
+  grid-template-columns:minmax(16rem,clamp(18rem,30%,26rem)) minmax(0,1fr);align-items:stretch}
+.gj-list,.gj-thread{min-height:0;height:100%;display:flex;flex-direction:column;overflow:hidden}
+.rows{flex:1 1 0;min-height:0;max-height:none}
+.gj-thread .empty{flex:1 1 auto;height:auto}
+
+.gj-thread{container-type:size;container-name:hilo}
+#thread{flex:1 1 0;min-height:0;height:auto;max-height:none;display:flex;flex-direction:column;overflow:hidden}
+#thread>*{flex:0 0 auto}
+
+/* encabezado: nombre + datos a la izquierda, botones a la derecha; si no cabe, envuelve */
+.th-head{flex-wrap:wrap;align-items:flex-start;gap:8px 12px;padding:10px 16px}
+.th-who{flex:1 1 18rem;min-width:0}
+.th-head h2{font-size:clamp(15px,1.3vw,18px);line-height:1.25;overflow-wrap:anywhere}
+#thMeta{white-space:normal;overflow-wrap:anywhere;line-height:1.45;margin:3px 0 0;font-size:12.5px}
+.th-actions{flex:0 0 auto;flex-wrap:wrap;gap:6px;margin-left:auto}
+
+.th-flags{gap:6px 8px;padding:8px 16px 6px}
+.th-flags .hist{flex-basis:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+
+/* resumen: se lee completo; si es largo, scroll propio con tope relativo al hilo */
+.resumen summary{padding:7px 16px}
+.resumen .answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));
+  gap:6px;padding:0 16px 10px;max-height:28dvh;max-height:28cqh;overflow-y:auto;overscroll-behavior:contain}
+.resumen .ans{padding:7px 9px;font-size:12.5px;line-height:1.4}
+.resumen .ans span{white-space:normal;overflow-wrap:anywhere}
+
+/* conversación: lo que sobre, y siempre una porción generosa */
+#thread>.msgs{flex:1 1 0;min-height:min(12rem,40cqh);overflow-y:auto;overscroll-behavior:contain}
+.bub{max-width:min(75%,42rem)}
+
+/* caja para escribir: siempre entera abajo */
+#thread>.composer{flex:0 0 auto;padding:8px 12px}
+.composer .small{margin:0 0 4px;white-space:normal;overflow-wrap:anywhere}
+.composer textarea{max-height:25cqh}
+.th-flags .tag{flex:0 0 auto}
+
+/* chat ancho (estilo WhatsApp Web): la conversación usa todo el alto y el resumen va en una
+   columna lateral con su propio scroll, leído completo. Se activa por el ANCHO REAL del recuadro. */
+@container hilo (min-width: 40rem){
+  #thread{display:grid;grid-template-columns:minmax(0,1fr) clamp(14rem,30cqw,21rem);
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+    grid-template-areas:"head head" "flags flags" "msgs side" "comp side"}
+  #thread>.th-head{grid-area:head}
+  #thread>.th-flags{grid-area:flags;border-bottom:1px solid var(--linea);padding-bottom:8px}
+  #thread>.msgs{grid-area:msgs;min-height:0}
+  #thread>.composer{grid-area:comp}
+  #thread>.resumen{grid-area:side;border-bottom:0;border-left:1px solid var(--linea);overflow-y:auto;min-height:0;background:var(--blanco)}
+  .resumen .answers{grid-template-columns:1fr;max-height:none;overflow:visible}
+  .resumen summary{position:sticky;top:0;background:var(--blanco);z-index:1}
+}
+
+@media(max-width:900px){
+  .gj-split{grid-template-columns:1fr}
+  .th-actions{margin-left:0}
+  .bub{max-width:90%}
+}
+
+/* v6 (20261109g): etiquetas de la lista sin empalmes.
+   Causa: el chip principal lleva la clase "main" y panel.css tiene .main{flex:1;min-width:0;display:flex;flex-direction:column}
+   (es la columna principal del layout). Dentro de .tags eso hacía que el chip se encogiera hasta 0 y su texto
+   se dibujara encima de "por Sergio"; además .sub.linea{margin-left:auto} empujaba a los hermanos. */
+.tags>*,.th-flags>*{flex:0 0 auto;min-width:auto;max-width:100%}
+.tags>.tag.main,.th-flags>.tag.main{display:inline-flex;flex-direction:row;align-items:center;white-space:nowrap}
+.tags>.sub,.th-flags>.sub{white-space:nowrap}
+.tags>.sub.linea{margin-left:0;opacity:.8}
+.rowc .tags{row-gap:4px;column-gap:6px}
+.th-flags>.hist{flex:1 1 100%;white-space:normal}
+
+/* [banco-resumen] */
+.resumen .ans-b .q{display:block;font-style:normal;color:var(--gris);font-size:12px;margin-bottom:4px}
+.resumen .ans-b .op{display:block;font-weight:600}
+.resumen .ans-b .det{display:block;margin-top:3px;font-style:italic}
+.resumen .ans-seg{margin-left:12px;border-left:3px solid #d9d4c7}
+.resumen .ans-arde{box-shadow:inset 3px 0 0 #c0392b}
+.resumen .ans-reg{box-shadow:inset 3px 0 0 #d4a017}
+.resumen .ans-cierre{background:#eef4ec}
+.resumen .ans-cierre .flag-inc{display:inline-block;margin-top:4px;padding:1px 6px;border-radius:9px;background:#f6d6d2;color:#8e2a1f;font-size:11px;font-weight:600}
+.resumen .res-env{margin-top:5px}.resumen .res-env summary{cursor:pointer;font-size:11.5px;color:var(--gris);padding:0;position:static}
+.resumen .res-env span{display:block;white-space:pre-wrap;margin-top:4px;font-size:12px}
+/* Asesor tomado de la sesión Zoho (solo lectura) */
+.asesor-zoho input[readonly]{background:var(--hueso);color:var(--tinta);border-color:transparent;cursor:default;width:170px;font-weight:600}
+.asesor-zoho .asesor-mail{font:500 11px/1.2 var(--sans);color:var(--gris);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:760px){.asesor-zoho .asesor-mail{display:none}.asesor-zoho input[readonly]{width:130px}}

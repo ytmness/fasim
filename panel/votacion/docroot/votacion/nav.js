@@ -1,0 +1,1 @@
+(function(){var t=document.getElementById('toggle'),m=document.getElementById('menu');if(t)t.addEventListener('click',function(){var o=m.classList.toggle('open');t.setAttribute('aria-expanded',o)});var a=document.getElementById('anio');if(a)a.textContent=new Date().getFullYear();})();

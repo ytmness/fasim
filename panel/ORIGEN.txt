@@ -1,0 +1,9 @@
+Origen en el VPS (producción, 2026-12-02):
+
+  panel/lib, docroot, scripts  ←  /var/www/fasim-panel/
+  panel/votacion/              ←  /var/www/fasim-votacion/
+  panel/becas-publico/         ←  /var/www/fasim-becas/
+  panel/confirmaciones/        ←  /var/www/fasim-export/  (solo código; sin SQLite ni invitados.json)
+
+Datos en /var/lib/fasim-panel, /etc/fasim-panel (zoho.env, titulares),
+/etc/fasim-export (votos, secretos HMAC) NO van en este repositorio.

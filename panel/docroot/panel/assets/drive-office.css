@@ -1,0 +1,43 @@
+/* Mi drive · página de hojas de cálculo */
+html,body{height:100%;margin:0}
+body.mh-pag{display:flex;flex-direction:column;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1f2328;background:#fff;overflow:hidden}
+.mh-404{padding:40px}
+.mh-top{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #e5e7eb;background:#fff;flex:0 0 auto;min-height:52px;box-sizing:border-box}
+.mh-back{font-size:28px;line-height:1;color:#5f6368;text-decoration:none;padding:0 6px;border-radius:6px}
+.mh-back:hover{background:#f1f3f4;color:#E11E2E}
+.mh-ico{display:flex}
+.mh-tit{display:flex;flex-direction:column;min-width:0}
+.mh-tit input{font-family:inherit;font-size:17px;font-weight:500;line-height:1.3;border:1px solid transparent;border-radius:4px;padding:2px 6px;min-width:120px;max-width:44vw;color:#1f2328;background:transparent}
+.mh-tit input:hover{border-color:#dadce0}
+.mh-tit input:focus{outline:none;border-color:#E11E2E}
+.mh-sub{font-size:12px;color:#5f6368;padding:0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mh-estado{font-size:12px;padding:3px 9px;border-radius:999px;background:#eef7ee;color:#1e7e34;white-space:nowrap}
+.mh-estado.pend{background:#fff6e0;color:#8a5a00}
+.mh-estado.err{background:#fdecee;color:#b3141f}
+.mh-esp{flex:1}
+.mh-btn{font:inherit;border:1px solid #dadce0;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer;white-space:nowrap;color:#1f2328}
+.mh-btn:hover{background:#f6f7f8}
+.mh-rojo{background:#E11E2E;border-color:#E11E2E;color:#fff}
+.mh-rojo:hover{background:#c4111f}
+.mh-menu{position:relative}
+.mh-pop{position:absolute;top:calc(100% + 4px);left:0;z-index:2000;background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;min-width:220px;display:flex;flex-direction:column}
+.mh-pop[hidden]{display:none}
+.mh-pop.mh-der{left:auto;right:0}
+.mh-pop button{font:inherit;text-align:left;border:0;background:none;padding:8px 10px;border-radius:5px;cursor:pointer;color:#1f2328}
+.mh-pop button:hover{background:#f1f3f4}
+.mh-nota{margin:2px 8px 6px;font-size:12px;color:#5f6368;max-width:240px}
+.mh-aviso{background:#fff6e0;color:#6b4a00;border-bottom:1px solid #f1dfb0;padding:7px 14px;font-size:13px;flex:0 0 auto}
+.mh-aviso[hidden]{display:none}
+.mh-hoja{flex:1 1 auto;min-height:0;position:relative}
+.mh-carga{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#1E8E3E;gap:14px}
+.mh-carga i{width:34px;height:34px;border:3px solid #1E8E3E;border-top-color:transparent;border-radius:50%;animation:mhg .8s linear infinite}
+@keyframes mhg{to{transform:rotate(360deg)}}
+.mh-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#202124;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:3000;max-width:90vw}
+.mh-toast.ver{opacity:1}
+@media (max-width:760px){
+  .mh-top{gap:6px;padding:6px 8px;flex-wrap:wrap}
+  .mh-sub,.mh-ico{display:none}
+  .mh-btn span{display:none}
+  .mh-btn{padding:6px 9px}
+  .mh-tit input{max-width:46vw;min-width:80px;font-size:15px}
+}

@@ -1,0 +1,55 @@
+
+.conf{padding-block:150px 90px;background:var(--hueso);min-height:70vh}
+.conf .card{max-width:640px;margin:0 auto;background:var(--blanco);border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.08);overflow:hidden}
+.conf .card-top{background:var(--carbon);color:var(--blanco);padding:36px 40px}
+.conf .kicker{color:var(--rojo-hero);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:12px;line-height:1.45;margin:0 0 10px;max-width:40ch}
+.conf h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 14px;font-weight:700}
+.conf .fecha{color:var(--texto-claro);font-size:17px;margin:0}
+.conf .flyer{display:block;width:100%;height:auto}
+.conf form{padding:36px 40px 40px}
+.conf fieldset{border:0;padding:0;margin:0 0 26px}
+.conf legend{font-weight:700;font-size:20px;color:var(--tinta);margin-bottom:16px}
+.conf .opts{display:grid;grid-template-columns:1fr;gap:12px}
+.conf .opt input{position:absolute;opacity:0}
+.conf .opt span{display:block;text-align:left;padding:16px 18px;border:2px solid var(--linea);border-radius:6px;font-weight:600;font-size:16px;line-height:1.35;cursor:pointer;transition:.2s}
+.conf .opt span small{display:block;font-weight:500;font-size:14px;opacity:.85;margin-top:6px}
+.conf .opt input:checked+span{border-color:var(--rojo);background:var(--rojo);color:#fff}
+.conf .opt input:focus-visible+span{outline:3px solid var(--rojo-osc);outline-offset:2px}
+.conf button{width:100%;font-size:17px;padding:16px;border:0;cursor:pointer}
+.conf button[disabled]{opacity:.6;cursor:wait}
+.conf .msg{margin-top:18px;padding:14px 16px;border-radius:6px;background:var(--hueso);color:var(--tinta)}
+.conf .msg.err{background:#fde8ea;color:var(--rojo-osc)}
+.conf .done{padding:48px 40px;text-align:center}
+.conf .done h2{font-size:28px;margin:0 0 10px;color:var(--tinta)}
+.conf .done p{color:var(--gris);font-size:17px;margin:0}
+@media(max-width:560px){.conf .card-top,.conf form,.conf .done{padding-left:22px;padding-right:22px}}
+
+/* Campos: todos iguales (nombre, nómina, teléfono, correo) */
+.conf .fields{display:block;width:100%}
+.conf .field{display:block;width:100%;margin:0 0 18px;box-sizing:border-box}
+.conf .field label{display:block;font-weight:700;font-size:16px;color:var(--tinta);margin-bottom:8px}
+.conf .field input[type=text],
+.conf .field input[type=tel],
+.conf .field input[type=email],
+.conf .field input{
+  display:block;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  height:52px;
+  box-sizing:border-box;
+  -webkit-appearance:none;
+  appearance:none;
+  margin:0;
+  padding:14px 16px;
+  border:2px solid var(--linea);
+  border-radius:6px;
+  font:500 16px/1.3 var(--sans);
+  color:var(--tinta);
+  background:var(--blanco);
+}
+.conf .field input[type=text]:focus,
+.conf .field input[type=tel]:focus,
+.conf .field input[type=email]:focus,
+.conf .field input:focus{outline:none;border-color:var(--rojo)}
+.conf .hint{font-size:13px;color:var(--gris);margin:8px 0 0}
