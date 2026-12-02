@@ -215,7 +215,17 @@ function fa_sub_desc(string $seccion, string $sub): string {
     return '';
 }
 
-/* Subcarpetas fijas de cada trámite. */
+/* Subcarpetas fijas dentro de cada año (2. Contratos / Revisiones › 2026 › …). */
+function fa_anio_subs(): array {
+    return [
+        'resoluciones-positivas'       => 'Resoluciones positivas',
+        'fotografias'                  => 'Carpeta de fotografías',
+        'constancia-representatividad' => 'Constancia de representatividad',
+        'documentos-consulta'          => 'Documentos de consultas',
+    ];
+}
+
+/* Subcarpetas fijas de cada trámite (además de las del año). */
 function fa_tramite_subs(): array {
     return [
         'contratos-convenios'          => 'Contratos y/o convenios',
@@ -303,6 +313,7 @@ function fa_segmentos_reservados(): array {
     return array_merge(
         array_keys(fa_secciones()),
         array_keys(fa_antecedentes_catalogo()),
+        array_keys(fa_anio_subs()),
         array_keys(fa_tramite_subs()),
         array_keys(fa_cct_subs()),
         ['3-ptu-rit', '4-minutas', '5-otros', '6-otros', 'tmp-subidas', 'papelera', 'docs', 'hashes', 'notas', 'mini', 'ptu', 'rit']
@@ -789,6 +800,10 @@ function fa_dirs_fijos(string $e, ?array $emp): array {
         $out[] = $k;
         foreach (array_keys(fa_seccion_subs($k, $emp)) as $sub) $out[] = $k . '/' . $sub;
     }
+    foreach (fa_anios_empresa($emp) as $a) {
+        $out[] = '2-contratos/' . $a;
+        foreach (array_keys(fa_anio_subs()) as $s) $out[] = '2-contratos/' . $a . '/' . $s;
+    }
     foreach (fa_tramites($emp) as $t) {
         $tc = fa_tramite_c((int)$t['anio'], (string)$t['id']);
         foreach (array_keys(fa_tramite_subs()) as $s) $out[] = $tc . '/' . $s;
@@ -1076,6 +1091,8 @@ function fa_nodo(string $e, string $c, ?array $emp = null): array {
             $sig = ['tipo' => 'anio', 'anio' => (int)$s, 'nombre' => $s, 'archivos' => false, 'extras' => true];
         } elseif ($n['tipo'] === 'seccion' && isset(fa_seccion_subs($n['seccion'], $emp)[$s])) {
             $sig = ['tipo' => 'sub', 'sub' => $s, 'nombre' => fa_seccion_subs($n['seccion'], $emp)[$s], 'archivos' => true, 'extras' => true];
+        } elseif ($n['tipo'] === 'anio' && isset(fa_anio_subs()[$s])) {
+            $sig = ['tipo' => 'asub', 'sub' => $s, 'nombre' => fa_anio_subs()[$s], 'archivos' => true, 'extras' => true];
         } elseif ($n['tipo'] === 'anio' && ($t = fa_tramite($emp, $n['anio'], $s))) {
             $sig = ['tipo' => 'tramite', 'tramite' => $t, 'nombre' => fa_tramite_titulo($t), 'archivos' => false, 'extras' => true];
         } elseif ($n['tipo'] === 'tramite' && isset(fa_tramite_subs()[$s])) {
@@ -1090,7 +1107,7 @@ function fa_nodo(string $e, string $c, ?array $emp = null): array {
             throw new InvalidArgumentException('Carpeta no encontrada.');
         }
         if ($sig['tipo'] !== 'extra') { $sig['prof_extra'] = 0; $sig['extra'] = null; }
-        if ($sig['tipo'] !== 'sub' && $sig['tipo'] !== 'tsub') $sig['sub'] = ($sig['tipo'] === 'extra') ? $n['sub'] : '';
+        if ($sig['tipo'] !== 'sub' && $sig['tipo'] !== 'tsub' && $sig['tipo'] !== 'asub') $sig['sub'] = ($sig['tipo'] === 'extra') ? $n['sub'] : '';
         $n = array_merge($n, $sig);
         $migas[] = [$n['nombre'], $acc];
     }
@@ -1133,6 +1150,7 @@ function fa_hijos_fijos(array $n): array {
     } elseif ($n['tipo'] === 'seccion') {
         foreach (fa_seccion_subs($n['seccion'], $n['emp']) as $k => $nom) $out[] = [$k, $nom, 'sub', fa_sub_desc($n['seccion'], $k)];
     } elseif ($n['tipo'] === 'anio') {
+        foreach (fa_anio_subs() as $k => $nom) $out[] = [$k, $nom, 'asub', fa_tramite_sub_desc($k)];
         foreach (fa_tramites($n['emp'], $n['anio']) as $t) $out[] = [(string)$t['id'], fa_tramite_titulo($t), 'tramite', ''];
     } elseif ($n['tipo'] === 'tramite') {
         foreach (fa_tramite_subs() as $k => $nom) $out[] = [$k, $nom, 'tsub', fa_tramite_sub_desc($k)];

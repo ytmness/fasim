@@ -45,7 +45,7 @@ if (!$emp && $vista === 'papelera' && !empty($yo['admin'])) $nivel = 'papelera-g
 elseif (!$emp && $vista === 'checklists') $nivel = 'checklists';
 elseif (!$emp) $nivel = 'root';
 elseif ($vista === 'papelera' || $vista === 'bitacora') $nivel = $vista;
-else $nivel = $nodo['tipo'];            // raiz | seccion | sub | anio | tramite | tsub | extra
+else $nivel = $nodo['tipo'];            // raiz | seccion | sub | anio | asub | tramite | tsub | extra
 $esCarpetaDocs = $nodo && !in_array($nivel, ['papelera', 'bitacora'], true) && $nodo['archivos'];
 
 /* Migas */
@@ -85,15 +85,15 @@ function fa_drop_meta(string $tipo, string $e, string $c = '', string $seccion =
     $puede = $e !== '' && fa_puede_editar($e);
     $base = ['e' => $e, 'c' => $c, 'puede' => $puede];
     $secs = fa_secciones();
-    if (in_array($tipo, ['sub', 'tsub', 'extra'], true) || ($tipo === 'seccion' && !empty($secs[$seccion]['archivos']))) {
+    if (in_array($tipo, ['sub', 'tsub', 'asub', 'extra'], true) || ($tipo === 'seccion' && !empty($secs[$seccion]['archivos']))) {
         return $base + ['ok' => true, 'aviso' => ''];
     }
     $avisos = [
         'empresa' => 'No se suben documentos en la raíz de la empresa. Abre una sección (por ejemplo «5. Minutas y oficios») y suelta el archivo ahí.',
         'seccion' => $seccion === '2-contratos'
-            ? 'En «Contratos / Revisiones» primero abre el año y el trámite; suelta el archivo en una de sus subcarpetas.'
+            ? 'En «Contratos / Revisiones» primero abre el año; ahí están Resoluciones, Fotografías, Constancia y Documentos de consultas, y también los trámites.'
             : 'Esta sección no guarda documentos en su raíz. Ábrela y suelta el archivo en una de sus subcarpetas.',
-        'anio' => 'Abre o registra un trámite y suelta el archivo en una de sus subcarpetas (Contratos y/o convenios, Resoluciones…).',
+        'anio' => 'Suelta el archivo en una subcarpeta del año (Resoluciones, Fotografías, Constancia o Documentos de consultas) o dentro de un trámite.',
         'tramite' => 'Suelta el archivo en una de las subcarpetas del trámite, o usa «Subir» en la fila del requisito.',
     ];
     return $base + ['ok' => false, 'aviso' => $avisos[$tipo] ?? 'Esta carpeta no admite documentos.'];
@@ -162,7 +162,7 @@ if ($nivel === 'root') {
         $items[] = $it;
     }
 } elseif ($emp && !in_array($nivel, ['papelera', 'bitacora'], true)) {
-    $tiposTxt = ['seccion' => 'Sección', 'sub' => 'Subcarpeta', 'anio' => 'Año', 'tramite' => 'Trámite', 'tsub' => 'Subcarpeta'];
+    $tiposTxt = ['seccion' => 'Sección', 'sub' => 'Subcarpeta', 'anio' => 'Año', 'asub' => 'Subcarpeta del año', 'tramite' => 'Trámite', 'tsub' => 'Subcarpeta'];
     foreach (fa_hijos_fijos($nodo) as [$k, $nom, $tipo, $desc]) {
         $cc = fa_cj($C, $k);
         $it = fa_item_carpeta($nom, fa_curl($E, $cc), fa_dir_empresa($E) . '/' . $cc, $tiposTxt[$tipo] ?? 'Carpeta', $tipo, $titTxt,
@@ -281,7 +281,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 <title><?= fa_h($titulo) ?> · Archivo · Panel FASIM</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="/panel/assets/panel.css?v=20261124s">
-<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261202q">
+<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261202t">
 <script>try{var v=localStorage.getItem('fa_vista');if(v==='lista'||v==='iconos')document.documentElement.setAttribute('data-vista',v);var s=localStorage.getItem('fa_lateral');if(s==='0')document.documentElement.setAttribute('data-lateral','0');}catch(e){}</script>
 </head>
 <body data-token="<?= fa_h($token) ?>" data-max="<?= FA_MAX_BYTES ?>" data-puede="<?= $puede ? '1' : '0' ?>" data-admin="<?= $yo['admin'] ? '1' : '0' ?>" data-nivel="<?= fa_h($nivel) ?>" data-padre="<?= fa_h($padreUrl) ?>" data-titular="<?= fa_h($titNombre($titular)) ?>" data-e="<?= fa_h($E) ?>" data-c="<?= fa_h($C) ?>">
@@ -448,7 +448,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 <?php if ($emp && $nivel === 'seccion' && $nodo['seccion'] === '2-contratos'): ?>
             <p class="fa-ayuda">Los años de <?= FA_ANIO_INICIAL ?> a <?= (int)$anioActual ?> aparecen solos; el 1 de enero aparece el año nuevo. Lo de 2022 hacia atrás va en «1. Antecedentes de registro».<?= $puedeAbrirAnio ? ' Como administrador puedes abrir un año futuro.' : '' ?></p>
 <?php elseif ($emp && $nivel === 'anio'): ?>
-            <p class="fa-ayuda">Registra aquí cada trámite del año (Contrato inicial, Revisión integral, Revisión salarial o Reglamento interior). Cada trámite trae sus subcarpetas y su lista de requisitos.<?= !$puede ? ' Sólo el titular o el administrador registran trámites.' : '' ?></p>
+            <p class="fa-ayuda">Este año trae ya Resoluciones positivas, Fotografías, Constancia de representatividad y Documentos de consultas. Además puedes registrar trámites (Contrato inicial, Revisión integral, Revisión salarial o Reglamento interior), cada uno con sus subcarpetas y requisitos.<?= !$puede ? ' Sólo el titular o el administrador registran trámites.' : '' ?></p>
 <?php endif; ?>
 
 <?php if ($ck !== null): $t = $nodo['tramite']; $tcc = $nodo['tramite_c']; $votacion = fa_tipo_lleva_votacion((string)$t['tipo']); ?>
@@ -897,7 +897,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 
 <?php fasim_panel_shell_close(); ?>
 <div class="toast" id="toast"></div>
-<script src="/panel/assets/archivo.js?v=20261202q"></script>
+<script src="/panel/assets/archivo.js?v=20261202t"></script>
 <?php fasim_panel_sidebar_script(); ?>
 <script type="application/json" id="fdMasJson"><?= json_encode($accionesEmpresa, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 <script type="application/json" id="faTiposTramiteJson"><?= json_encode($tiposT, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
