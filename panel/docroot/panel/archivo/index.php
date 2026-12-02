@@ -89,7 +89,7 @@ function fa_drop_meta(string $tipo, string $e, string $c = '', string $seccion =
         return $base + ['ok' => true, 'aviso' => ''];
     }
     $avisos = [
-        'empresa' => 'No se suben documentos en la raíz de la empresa. Abre una sección (por ejemplo «Otros documentos») y suelta el archivo ahí.',
+        'empresa' => 'No se suben documentos en la raíz de la empresa. Abre una sección (por ejemplo «5. Minutas y oficios») y suelta el archivo ahí.',
         'seccion' => $seccion === '2-contratos'
             ? 'En «Contratos / Revisiones» primero abre el año y el trámite; suelta el archivo en una de sus subcarpetas.'
             : 'Esta sección no guarda documentos en su raíz. Ábrela y suelta el archivo en una de sus subcarpetas.',
@@ -281,7 +281,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 <title><?= fa_h($titulo) ?> · Archivo · Panel FASIM</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="/panel/assets/panel.css?v=20261124s">
-<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261202s">
+<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261202q">
 <script>try{var v=localStorage.getItem('fa_vista');if(v==='lista'||v==='iconos')document.documentElement.setAttribute('data-vista',v);var s=localStorage.getItem('fa_lateral');if(s==='0')document.documentElement.setAttribute('data-lateral','0');}catch(e){}</script>
 </head>
 <body data-token="<?= fa_h($token) ?>" data-max="<?= FA_MAX_BYTES ?>" data-puede="<?= $puede ? '1' : '0' ?>" data-admin="<?= $yo['admin'] ? '1' : '0' ?>" data-nivel="<?= fa_h($nivel) ?>" data-padre="<?= fa_h($padreUrl) ?>" data-titular="<?= fa_h($titNombre($titular)) ?>" data-e="<?= fa_h($E) ?>" data-c="<?= fa_h($C) ?>">
@@ -329,6 +329,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
         <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></symbol>
         <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="18.5" cy="12" r="1.8" fill="currentColor"/></symbol>
         <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-12M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
         <symbol id="i-list2" viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 9h8M8 13h8M8 17h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
       </defs></svg>
 
@@ -357,6 +358,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
             <?php if ($puedeAgregarAnte): ?><button type="button" class="fd-tb txt" id="fdAnte"><?= fa_svg('i-plus') ?><span>Carpetas de antecedentes</span></button><?php endif; ?>
             <?php if ($etiquetaNueva !== ''): ?><button type="button" class="fd-tb txt" id="fdNueva"><?= fa_svg('i-plus') ?><span><?= fa_h($etiquetaNueva) ?></span></button><?php endif; ?>
             <?php if ($puedeAbrirAnio): ?><button type="button" class="fd-tb txt" id="fdAnio" title="Sólo el administrador; los años hasta <?= (int)$anioActual ?> aparecen solos"><?= fa_svg('i-plus') ?><span>Abrir año futuro</span></button><?php endif; ?>
+            <?php if ($emp && $yo['admin'] && $nodo && in_array($nivel, ['extra', 'tramite'], true)): ?><button type="button" class="fd-tb txt fd-tb-peligro" id="fdBorrarCarpeta" data-e="<?= fa_h($E) ?>" data-c="<?= fa_h($nodo['c']) ?>" data-name="<?= fa_h($nodo['nombre']) ?>" data-tipo-carpeta="<?= fa_h($nivel) ?>" title="Manda esta carpeta (con todo lo que tiene) a la papelera; se puede restaurar. Sólo el administrador."><?= fa_svg('i-trash') ?><span>Eliminar carpeta</span></button><?php endif; ?>
             <button type="button" class="fd-tb txt" id="fdPend" title="Qué falta por subir"><?= fa_svg('i-list2') ?><span>Pendientes</span></button>
             <button type="button" class="fd-tb" id="fdMas" title="Más" aria-label="Más" aria-haspopup="menu"><?= fa_svg('i-dots') ?></button>
           </div>
@@ -388,6 +390,32 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
                 <span class="fd-info-nota">Mientras no se asigne, sólo el administrador puede subir documentos. Quien crea una empresa con su correo de Zoho queda como titular automáticamente.</span>
               <?php endif; ?>
               <?php if ($yo['admin']): ?><button type="button" class="btn btn-ghost" id="fdTitularBtn">Cambiar titular</button><?php endif; ?>
+            </div>
+<?php endif; ?>
+
+<?php if ($emp && ($nivel === 'raiz' || ($nivel === 'seccion' && in_array($nodo['seccion'], fa_secciones_opcionales(), true)))):
+  $naEmp = fa_no_aplica_empresa($emp);
+  $optSecs = $nivel === 'raiz' ? fa_secciones_opcionales() : [$nodo['seccion']];
+  $ocultaAqui = $nivel === 'seccion' && !fa_seccion_activa($emp, $nodo['seccion']); ?>
+            <div class="fa-opc<?= $ocultaAqui ? ' oculta' : '' ?>" id="faSeccionesOpc">
+              <?php if ($ocultaAqui): ?>
+              <p class="fa-opc-aviso"><b>Esta sección está en «No aplica» para <?= fa_h($emp['nombre']) ?>.</b> No aparece en la carpeta de la empresa ni cuenta en el avance. Lo que tiene se conserva tal cual y reaparece al ponerla en «Aplica».</p>
+              <?php else: ?>
+              <span class="fa-opc-t">¿Aplica a esta empresa?</span>
+              <?php endif; ?>
+              <ul class="fa-opc-l">
+              <?php foreach ($optSecs as $okS):
+                $act = fa_seccion_activa($emp, $okS);
+                [$nOk] = fa_conteo_rec(fa_dir_empresa($E) . '/' . $okS);
+                $naI = $naEmp[$okS] ?? null; ?>
+                <li class="<?= $act ? 'si' : 'no' ?>">
+                  <span class="fa-luz <?= $act ? ($nOk ? 'verde' : 'rojo') : 'gris' ?>" aria-hidden="true"></span>
+                  <b><?= fa_h($secs[$okS]['nombre']) ?></b>
+                  <span class="desc small"><?= $act ? 'Aplica' : 'No aplica' ?><?= $nOk ? ' · ' . fa_h(fa_n_elementos($nOk)) : '' ?><?= (!$act && $naI) ? ' · ' . fa_h(($naI['nombre'] ?? '') ?: ($naI['por'] ?? '')) . ', ' . fa_h(substr((string)($naI['fecha'] ?? ''), 0, 10)) : '' ?></span>
+                  <?php if ($yo['admin']): ?><button type="button" class="btn btn-ghost sm" data-pend-na="<?= $act ? 'na' : 'aplica' ?>" data-recargar="1" data-e="<?= fa_h($E) ?>" data-c="<?= fa_h($okS) ?>" data-nombre="<?= fa_h($secs[$okS]['nombre']) ?>" data-n="<?= (int)$nOk ?>"><?= $act ? 'Marcar «No aplica»' : 'Marcar «Aplica»' ?></button><?php else: ?><span class="desc small">(lo cambia el administrador)</span><?php endif; ?>
+                </li>
+              <?php endforeach; ?>
+              </ul>
             </div>
 <?php endif; ?>
 
@@ -433,16 +461,16 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
                     <span class="fa-ck-res"><i class="v"><?= (int)$ck['verde'] ?> <?= (int)$ck['verde'] === 1 ? 'subido' : 'subidos' ?></i> <i class="r"><?= (int)$ck['rojo'] ?> <?= (int)$ck['rojo'] === 1 ? 'falta' : 'faltan' ?></i> <i class="g"><?= (int)$ck['gris'] ?> no aplica</i></span></p>
                 </div>
                 <div class="fa-ck-h-acc">
-                  <?php if ($puede): ?><button type="button" class="btn btn-ghost" id="faAsisCkBtn">Preguntar qué aplica…</button><?php endif; ?>
+                  <?php if ($yo['admin']): ?><button type="button" class="btn btn-ghost" id="faAsisCkBtn">Preguntar qué aplica…</button><?php endif; ?>
                   <?php if ($yo['admin']): ?><a class="btn btn-ghost" href="<?= fa_h(fa_url(['vista' => 'checklists'])) ?>">Editar requisitos</a><?php endif; ?>
                 </div>
               </div>
               <ul class="fa-ck-l">
-              <?php foreach ($ck['filas'] as $q): $carpC = $tcc . '/' . $q['carpeta']; $esC = ($q['tipo'] ?? 'archivo') === 'contacto'; $dat = is_array($q['datos'] ?? null) ? $q['datos'] : ['nombre'=>'','correo'=>'','telefono'=>'']; ?>
+              <?php foreach ($ck['filas'] as $q): $carpC = (string)$q['carpeta_c']; $esC = ($q['tipo'] ?? 'archivo') === 'contacto'; $dat = is_array($q['datos'] ?? null) ? $q['datos'] : ['nombre'=>'','correo'=>'','telefono'=>'']; ?>
                 <li class="ck-<?= fa_h($q['estado']) ?>" data-req="<?= fa_h($q['id']) ?>" data-carpeta-c="<?= fa_h($carpC) ?>" data-nombre="<?= fa_h($q['nombre']) ?>" data-tipo="<?= $esC ? 'contacto' : 'archivo' ?>"<?php if ($esC): ?> data-nombre-c="<?= fa_h($dat['nombre']) ?>" data-correo="<?= fa_h($dat['correo']) ?>" data-telefono="<?= fa_h($dat['telefono']) ?>"<?php endif; ?>>
                   <span class="ck-dot" aria-label="<?= ['verde' => $esC ? 'Completo' : 'Subido', 'rojo' => 'Falta', 'gris' => 'No aplica'][$q['estado']] ?>"></span>
                   <div class="ck-txt">
-                    <b><?= fa_h($q['nombre']) ?></b><?php if (!empty($q['ejemplo'])): ?> <span class="ck-ej" title="Requisito de ejemplo: el administrador lo puede reemplazar">EJEMPLO</span><?php endif; ?>
+                    <b><?= fa_h($q['nombre']) ?></b><?php if ($q['estado'] === 'gris'): ?> <span class="ck-na" title="No cuenta en el avance">No aplica</span><?php endif; ?><?php if (!empty($q['ejemplo'])): ?> <span class="ck-ej" title="Requisito de ejemplo: el administrador lo puede reemplazar">EJEMPLO</span><?php endif; ?>
                     <small>
                       <?php if ($esC): ?>
                         <?php if ($q['estado'] === 'verde' || !empty($q['datos_incompletos'])): ?>
@@ -450,11 +478,11 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
                           <?php if ($q['por'] !== ''): ?> · <?= fa_h($q['por']) ?>, <?= fa_h(substr($q['fecha'], 0, 10)) ?><?php endif; ?>
                           <?php if ($q['estado'] === 'rojo' && !empty($q['datos_incompletos'])): ?> · faltan datos o el correo no es válido<?php endif; ?>
                         <?php else: ?>Datos de contacto (nombre, correo y teléfono)<?php endif; ?>
-                        <?php if ($q['estado'] === 'gris'): ?> · No aplica (<?= fa_h($q['por']) ?>, <?= fa_h(substr($q['fecha'], 0, 10)) ?>)<?php endif; ?>
+                        <?php if ($q['estado'] === 'gris' && !empty($q['seccion_na'])): ?> · No aplica: «<?= fa_h($q['carpeta_nombre']) ?>» está en «No aplica» para esta empresa<?php elseif ($q['estado'] === 'gris'): ?> · No aplica (<?= fa_h($q['por']) ?>, <?= fa_h(substr($q['fecha'], 0, 10)) ?>)<?php endif; ?>
                       <?php else: ?>
                       <?php if ($q['estado'] === 'verde'): $dDoc = dirname($q['doc']); $lDoc = fa_ruta_legible($E, $q['doc'], $tcc); $lDoc = (string)preg_replace('/ › [^›]*$/u', '', $lDoc); ?><a href="<?= fa_h(fa_curl($E, $dDoc)) ?>"><?= fa_h($lDoc) ?></a><?php else: ?><a href="<?= fa_h(fa_curl($E, $carpC)) ?>"><?= fa_h($q['carpeta_nombre']) ?></a><?php endif; ?>
                       <?php if ($q['estado'] === 'verde'): ?> · <a href="<?= fa_h(fa_url_descarga($E, $q['doc'], true)) ?>" target="_blank" rel="noopener"><?= fa_h($q['doc_nombre']) ?></a><?php endif; ?>
-                      <?php if ($q['estado'] === 'gris'): ?> · No aplica (<?= fa_h($q['por']) ?>, <?= fa_h(substr($q['fecha'], 0, 10)) ?>)<?php endif; ?>
+                      <?php if ($q['estado'] === 'gris' && !empty($q['seccion_na'])): ?> · No aplica: «<?= fa_h($q['carpeta_nombre']) ?>» está en «No aplica» para esta empresa<?php elseif ($q['estado'] === 'gris'): ?> · No aplica (<?= fa_h($q['por']) ?>, <?= fa_h(substr($q['fecha'], 0, 10)) ?>)<?php endif; ?>
                       <?php if ($q['estado'] === 'rojo' && $q['doc_perdido']): ?> · el documento asociado ya no está (¿se mandó a la papelera?)<?php endif; ?>
                       <?php if ($q['estado'] === 'rojo' && $q['sin_asociar']): ?> · hay <?= (int)$q['sin_asociar'] ?> documento<?= $q['sin_asociar'] === 1 ? '' : 's' ?> en esa carpeta sin asociar<?php endif; ?>
                       <?php endif; ?>
@@ -465,21 +493,23 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
                     <?php if ($esC): ?>
                       <?php if ($q['estado'] === 'rojo'): ?>
                         <button type="button" class="btn btn-ghost sm" data-ck="contacto"><?= !empty($q['datos_incompletos']) ? 'Editar datos' : 'Capturar datos' ?></button>
-                        <button type="button" class="btn btn-ghost sm" data-ck="na">No aplica</button>
+                        <?php if ($yo['admin']): ?><button type="button" class="btn btn-ghost sm" data-ck="na">No aplica</button><?php endif; ?>
                       <?php elseif ($q['estado'] === 'verde'): ?>
                         <button type="button" class="btn btn-ghost sm" data-ck="contacto">Editar datos</button>
                       <?php else: ?>
-                        <button type="button" class="btn btn-ghost sm" data-ck="aplica">Sí aplica</button>
+                        <?php if ($yo['admin']): ?><button type="button" class="btn btn-ghost sm" data-ck="aplica">Sí aplica</button><?php else: ?><span class="desc small">Sólo el administrador lo cambia</span><?php endif; ?>
                       <?php endif; ?>
                     <?php elseif ($q['estado'] === 'rojo'): ?>
                       <button type="button" class="btn btn-ghost sm" data-ck="subir">Subir</button>
                       <button type="button" class="btn btn-ghost sm" data-ck="asociar">Asociar…</button>
-                      <button type="button" class="btn btn-ghost sm" data-ck="na">No aplica</button>
+                      <?php if ($yo['admin']): ?><button type="button" class="btn btn-ghost sm" data-ck="na">No aplica</button><?php endif; ?>
                     <?php elseif ($q['estado'] === 'verde'): ?>
                       <button type="button" class="btn btn-ghost sm" data-ck="asociar">Cambiar…</button>
                       <button type="button" class="btn btn-ghost sm" data-ck="quitar">Quitar</button>
+                    <?php elseif (!empty($q['seccion_na'])): ?>
+                      <span class="desc small">Se activa al poner la sección en «Aplica»</span>
                     <?php else: ?>
-                      <button type="button" class="btn btn-ghost sm" data-ck="aplica">Sí aplica</button>
+                      <?php if ($yo['admin']): ?><button type="button" class="btn btn-ghost sm" data-ck="aplica">Sí aplica</button><?php else: ?><span class="desc small">Sólo el administrador lo cambia</span><?php endif; ?>
                     <?php endif; ?>
                   </div>
                   <?php endif; ?>
@@ -487,13 +517,13 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
               <?php endforeach; ?>
               <?php if (!$ck['filas']): ?><li class="vacia"><p class="desc small">Este tipo de trámite no tiene requisitos configurados.</p></li><?php endif; ?>
               </ul>
-              <p class="desc small">Verde: hay un documento asociado («Subir» lo deja asociado solo) o los datos de contacto están completos. Rojo: falta. Gris: no aplica (lo marca el titular o el administrador y se puede deshacer).</p>
+              <p class="desc small">Verde: hay un documento asociado («Subir» lo deja asociado solo) o los datos de contacto están completos. Rojo: falta. Gris: «No aplica» (sólo lo marca o lo quita el administrador); no cuenta en el avance, ni en lo subido ni en el total.</p>
               <?php if ($puede): ?><input type="file" id="filesReq" hidden accept="<?= fa_h(fa_accept_attr()) ?>"><?php endif; ?>
             </div>
 <?php endif; ?>
 
 <?php if ($nivel === 'checklists'):
-    $cfg = fa_checklists(); $editaCk = !empty($yo['admin']) && fa_via_es_zoho($yo); $subsT = fa_tramite_subs(); ?>
+    $cfg = fa_checklists(); $editaCk = !empty($yo['admin']) && fa_via_es_zoho($yo); $subsT = fa_req_carpetas(); ?>
             <div class="fd-panel fa-ckedit" id="faCkEdit" data-edita="<?= $editaCk ? '1' : '0' ?>">
               <div class="fa-ind-head"><h2>Requisitos por tipo de trámite</h2><?php if ($editaCk): ?><button type="button" class="btn btn-rojo" id="faCkGuardar">Guardar cambios</button><?php endif; ?></div>
               <p class="desc"><?= $editaCk ? 'Cambia, agrega, ordena o quita requisitos. Los marcados como EJEMPLO son de muestra: reemplázalos por los reales. El tipo «Datos de contacto» se llena con nombre, correo y teléfono (no con un archivo).' : 'Sólo el administrador puede cambiar esta lista.' ?><?= $cfg['actualizado'] !== '' ? ' Última modificación: ' . fa_h($cfg['actualizado']) . ' (' . fa_h($cfg['por']) . ').' : '' ?></p>
@@ -582,6 +612,8 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
                       'nota_nueva' => 'Escribió nota', 'nota_ocultar' => 'Quitó nota', 'migracion_v2' => 'Migración a estructura v2',
                       'crear_extra' => 'Creó carpeta extra', 'renombrar_extra' => 'Renombró carpeta extra', 'mover_extra' => 'Movió carpeta extra',
                       'activar_antecedentes' => 'Agregó carpetas de antecedentes',
+                      'pendiente_na' => 'Cambió «No aplica» de carpeta', 'seccion_aplica' => 'Cambió «Aplica / No aplica» de PTU o RIT',
+                      'migrar_estructura' => 'Migración a la estructura del pizarrón',
                       'cambiar_titular' => 'Cambió titular', 'evento_nuevo' => 'Agregó evento', 'evento_borrar' => 'Quitó evento']; ?>
             <div class="fd-panel">
               <h2>Bitácora de <?= fa_h($emp['nombre']) ?></h2>
@@ -590,7 +622,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
                 <tbody>
                 <?php foreach ($log as $l): ?>
                   <tr><td><?= fa_h($l['fecha']) ?></td><td><?= fa_h(($l['nombre'] ?? '') ?: $l['correo']) ?><br><small><?= fa_h($l['correo']) ?></small></td>
-                  <td><?= fa_h($nombresAccion[$l['accion']] ?? $l['accion']) ?><?php if (!empty($l['detalle']['antes'])): ?><br><small>antes: <?= fa_h((string)$l['detalle']['antes']) ?></small><?php endif; ?></td>
+                  <td><?= fa_h($nombresAccion[$l['accion']] ?? $l['accion']) ?><?php if (!empty($l['detalle']['op'])): ?> <small>(<?= $l['detalle']['op'] === 'na' ? 'No aplica' : 'Aplica' ?>)</small><?php endif; ?><?php if (!empty($l['detalle']['antes'])): ?><br><small>antes: <?= fa_h((string)$l['detalle']['antes']) ?></small><?php endif; ?></td>
                   <td><code><?= fa_h($l['ruta']) ?></code></td></tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -658,8 +690,24 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
     <span class="fa-luz verde" aria-hidden="true"></span> Empresa al 100%
     <span class="fa-luz amarillo" aria-hidden="true"></span> Más de la mitad
     <span class="fa-luz rojo" aria-hidden="true"></span> Mitad o menos
+    <span class="fa-luz gris" aria-hidden="true"></span> No aplica (no cuenta)
   </p>
+  <?php if ($yo['admin']): ?><p class="desc small">Como administrador puedes marcar «No aplica» en cada carpeta (aquí) y en cada requisito (dentro del trámite). Lo marcado no cuenta en el avance, ni en lo listo ni en el total. En «3. PTU» y «4. RIT», «No aplica» además oculta la carpeta en esa empresa (no se borra nada; reaparece igual con «Sí aplica»).</p><?php endif; ?>
   <?php
+  /* Fila de Pendientes para una carpeta: verde con documentos, rojo vacía, gris «No aplica» (botón sólo para el admin). */
+  $pendFila = function (string $xs, string $c, string $nombre, int $n, ?array $na) use ($yo): string {
+      if ($na) { $luz = 'gris'; $txt = 'No aplica'; }
+      else { $luz = $n ? 'verde' : 'rojo'; $txt = $n ? ($n === 1 ? '1 documento' : $n . ' documentos') : 'Vacía'; }
+      $h = '<li class="fa-pend-li' . ($na ? ' na' : '') . '"><a class="fa-pend-row ' . $luz . '" href="' . fa_h(fa_curl($xs, $c)) . '"'
+         . ($na ? ' title="' . fa_h('No aplica · ' . ($na['nombre'] ?? $na['por'] ?? '') . ', ' . substr((string)($na['fecha'] ?? ''), 0, 10) . ' · no cuenta en el avance') . '"' : '') . '>'
+         . '<span class="fa-luz ' . $luz . '" aria-hidden="true"></span>'
+         . '<span class="fa-pend-nombre">' . fa_h($nombre) . ($na ? ' <span class="ck-na">No aplica</span>' : '') . '</span>'
+         . '<span class="fa-pend-estado">' . fa_h($txt) . '</span></a>';
+      if (!empty($yo['admin'])) {
+          $h .= '<button type="button" class="btn btn-ghost sm fa-pend-na" data-pend-na="' . ($na ? 'aplica' : 'na') . '" data-e="' . fa_h($xs) . '" data-c="' . fa_h($c) . '" data-nombre="' . fa_h($nombre) . '" data-n="' . $n . '">' . ($na ? 'Sí aplica' : 'No aplica') . '</button>';
+      }
+      return $h . '</li>';
+  };
   $pendEmps = $emp ? [$emp] : $arbol;
   foreach ($pendEmps as $x):
     fa_preparar_empresa($x['slug']);
@@ -694,36 +742,17 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
       <section class="fa-pend-sec">
         <h4>Carpetas generales</h4>
         <ul class="fa-pend-list">
-          <?php foreach ($r['secciones'] as $s): if ($s['c'] === '2-contratos') continue;
-            $luz = $s['n'] ? 'verde' : 'rojo';
-            $txt = $s['n'] ? ((int)$s['n'] === 1 ? '1 documento' : (int)$s['n'] . ' documentos') : 'Vacía';
-          ?>
-            <li>
-              <a class="fa-pend-row <?= $luz ?>" href="<?= fa_h(fa_curl($xs, $s['c'])) ?>">
-                <span class="fa-luz <?= $luz ?>" aria-hidden="true"></span>
-                <span class="fa-pend-nombre"><?= fa_h($secs[$s['c']]['corto']) ?></span>
-                <span class="fa-pend-estado"><?= fa_h($txt) ?></span>
-              </a>
-            </li>
-          <?php endforeach; ?>
+          <?php foreach ($r['secciones'] as $s): if ($s['c'] === '1-antecedentes' || $s['c'] === '2-contratos') continue;
+            echo $pendFila($xs, $s['c'], $secs[$s['c']]['corto'], (int)$s['n'], $s['na'] ?? null);
+          endforeach; ?>
         </ul>
       </section>
 
       <section class="fa-pend-sec">
         <h4>Antecedentes de registro</h4>
         <ul class="fa-pend-list">
-          <?php foreach ($r['antecedentes'] as $s):
-            $luz = $s['n'] ? 'verde' : 'rojo';
-            $txt = $s['n'] ? ((int)$s['n'] === 1 ? '1 documento' : (int)$s['n'] . ' documentos') : 'Vacía';
-          ?>
-            <li>
-              <a class="fa-pend-row <?= $luz ?>" href="<?= fa_h(fa_curl($xs, $s['c'])) ?>">
-                <span class="fa-luz <?= $luz ?>" aria-hidden="true"></span>
-                <span class="fa-pend-nombre"><?= fa_h($s['nombre']) ?></span>
-                <span class="fa-pend-estado"><?= fa_h($txt) ?></span>
-              </a>
-            </li>
-          <?php endforeach; ?>
+          <?php foreach ($r['antecedentes'] as $s) echo $pendFila($xs, $s['c'], $s['nombre'], (int)$s['n'], $s['na'] ?? null); ?>
+          <?php if (!$r['antecedentes']): ?><li><p class="fa-pend-vacio">Sin carpetas de antecedentes activas</p></li><?php endif; ?>
         </ul>
       </section>
 
@@ -749,6 +778,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
                   elseif ($vr > 0) { $luz = 'amarillo'; $txt = 'En progreso · ' . $rj . ($rj === 1 ? ' falta' : ' faltan'); }
                   else { $luz = 'rojo'; $txt = $rj . ($rj === 1 ? ' requisito falta' : ' requisitos faltan'); }
                   $tip = $vr . ' subidos · ' . $rj . ' faltan · ' . $gr . ' no aplica';
+                  if ($gr) $txt .= ' · ' . $gr . ' no aplica';
                 ?>
                   <li>
                     <a class="fa-pend-row <?= $luz ?>" href="<?= fa_h(fa_curl($xs, $tr['c'])) ?>" title="<?= fa_h($tip) ?>">
@@ -789,7 +819,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
       <input type="hidden" name="e" value="<?= fa_h($E) ?>"><input type="hidden" name="anio" value="<?= (int)$nodo['anio'] ?>">
       <label>Tipo de trámite <select name="tipo" required><?php foreach ($tiposT as $tk => $tn): ?><option value="<?= fa_h($tk) ?>"><?= fa_h($tn) ?></option><?php endforeach; ?></select></label>
       <label>Descripción (opcional) <input name="nombre" maxlength="80" placeholder="Ej. Planta Irapuato, enero" autocomplete="off"></label>
-      <p class="desc small">Se crean sus 5 subcarpetas (Contratos y/o convenios, Resoluciones positivas, Fotografías, Constancia de representatividad, Documentos de consulta) y su lista de requisitos.</p>
+      <p class="desc small">Se crean sus 5 subcarpetas (Contratos y/o convenios —con CCT inicial, CCT salarial y CCT integral—, Resoluciones positivas, Carpeta de fotografías, Constancia de representatividad, Documentos de consultas) y su lista de requisitos.</p>
     <?php else: ?>
       <input type="hidden" name="e" value="<?= fa_h($E) ?>"><input type="hidden" name="c" value="<?= fa_h($C) ?>">
       <label>Nombre <input name="nombre" required maxlength="80" placeholder="Ej. Cartas especiales" autocomplete="off"></label>
@@ -867,7 +897,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 
 <?php fasim_panel_shell_close(); ?>
 <div class="toast" id="toast"></div>
-<script src="/panel/assets/archivo.js?v=20261202s"></script>
+<script src="/panel/assets/archivo.js?v=20261202q"></script>
 <?php fasim_panel_sidebar_script(); ?>
 <script type="application/json" id="fdMasJson"><?= json_encode($accionesEmpresa, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 <script type="application/json" id="faTiposTramiteJson"><?= json_encode($tiposT, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>

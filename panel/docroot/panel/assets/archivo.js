@@ -42,6 +42,7 @@
     fd.append('accion', accion);
     ['e', 'c'].forEach(function (k) { fd.append(k, q[k] == null ? '' : q[k]); });
     if (q.req) fd.append('req', q.req);
+    if (q.tc) fd.append('tc', q.tc);
     return fd;
   }
 
@@ -165,6 +166,8 @@
   }
   function asistenteAplicaRequisitos(e, cTramite, tipo, opts) {
     opts = opts || {};
+    /* «No aplica» sólo lo marca el administrador: a los demás no se les pregunta. */
+    if (!ADMIN) return Promise.resolve({ na: 0, aplica: 0, saltados: 0 });
     return fetchChecklists().then(function (ck) {
       var lista = (((ck.tipos || {})[tipo] || {}).requisitos) || [];
       if (opts.soloIds) {
@@ -219,7 +222,7 @@
     return asistentePaso({
       titulo: 'Empresa creada',
       paso: 'Paso 1 de 3',
-      texto: '«' + emp.nombre + '» ya está en el Archivo. Las carpetas de antecedentes sólo se crearon si las marcaste. ¿Quieres registrar un trámite ahora para ir marcando qué requisitos aplican?',
+      texto: '«' + emp.nombre + '» ya está en el Archivo. Las carpetas de antecedentes sólo se crearon si las marcaste. ¿Quieres registrar un trámite ahora' + (ADMIN ? ' para ir marcando qué requisitos aplican' : '') + '?',
       botones: [
         { label: 'Sí, registrar trámite', valor: 'si', primario: true },
         { label: 'Ahora no', valor: 'no' }
@@ -325,6 +328,7 @@
   if (btnAnte && dlgAnte) btnAnte.addEventListener('click', function () { dlgAnte.showModal(); });
   var dlgPend = $('#dlgPend'), btnPend = $('#fdPend');
   if (btnPend && dlgPend) btnPend.addEventListener('click', function () { dlgPend.showModal(); });
+  try { if (dlgPend && sessionStorage.getItem('fa_abrir_pend') === '1') { sessionStorage.removeItem('fa_abrir_pend'); dlgPend.showModal(); } } catch (e) {}
   var dlgTitular = $('#dlgTitular'), btnTitular = $('#fdTitularBtn');
   if (btnTitular && dlgTitular) btnTitular.addEventListener('click', function () { dlgTitular.showModal(); var i = $('input[name=correo]', dlgTitular); if (i) i.focus(); });
 
@@ -568,9 +572,55 @@
       fd.append('accion', 'borrar_carpeta');
       fd.append('e', el.dataset.e || B.getAttribute('data-e') || '');
       fd.append('c', el.dataset.c || '');
-      return post(fd).then(recargar).catch(function (e) { toast(e.message); });
+      return post(fd).then(function (j) {
+        var cAct = B.getAttribute('data-c') || '', cDel = el.dataset.c || '';
+        var eAct = B.getAttribute('data-e') || '', eDel = el.dataset.e || eAct;
+        /* Si borraste la carpeta abierta (o una que la contiene), regresa a la carpeta de arriba. */
+        if (eDel === eAct && (cDel === '' || cAct === cDel || cAct.indexOf(cDel + '/') === 0)) {
+          location.href = cDel === '' ? '/panel/archivo/' : '/panel/archivo/?e=' + encodeURIComponent(eDel) + (j.padre ? '&c=' + encodeURIComponent(j.padre) : '');
+          return;
+        }
+        recargar();
+      }).catch(function (e) { toast(e.message); });
     });
   }
+  var btnBorrarC = document.getElementById('fdBorrarCarpeta');
+  if (btnBorrarC) btnBorrarC.addEventListener('click', function () {
+    if (!ADMIN) { toast(SOLO_ADMIN); return; }
+    papeleraCarpeta(btnBorrarC);
+  });
+
+  /* ---------- «No aplica» en Pendientes (sólo administrador) ---------- */
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-pend-na]');
+    if (!b) return;
+    ev.preventDefault();
+    if (!ADMIN) { toast('Sólo el administrador marca o quita «No aplica».'); return; }
+    var op = b.getAttribute('data-pend-na'), nombre = b.getAttribute('data-nombre') || 'esta carpeta';
+    var fd = new FormData();
+    fd.append('accion', 'pendiente_na');
+    fd.append('e', b.getAttribute('data-e') || '');
+    fd.append('c', b.getAttribute('data-c') || '');
+    fd.append('op', op);
+    var hacer = function () {
+      b.disabled = true;
+      return post(fd).then(function () { if (!b.hasAttribute('data-recargar')) { try { sessionStorage.setItem('fa_abrir_pend', '1'); } catch (e) {} } recargar(); })
+        .catch(function (e) { toast(e.message); b.disabled = false; });
+    };
+    var cSec = b.getAttribute('data-c') || '', esSeccion = (cSec === '3-ptu' || cSec === '4-rit');
+    var nArch = parseInt(b.getAttribute('data-n') || '0', 10) || 0;
+    if (op === 'na') {
+      var txt = esSeccion
+        ? '«' + nombre + '» se oculta en esta empresa y deja de contar en el avance (con sus requisitos). No se borra nada: al marcar «Aplica» reaparece igual.'
+        : '«' + nombre + '» deja de contar en el avance de la empresa (ni en lo listo ni en el total). Queda tu nombre y la fecha, y se puede deshacer con «Sí aplica».';
+      if (nArch > 0) txt = '¡Atención! «' + nombre + '» tiene ' + nArch + (nArch === 1 ? ' archivo' : ' archivos') + '. No se borra ninguno: ' + (esSeccion ? 'la carpeta y su contenido sólo se ocultan. ' : 'siguen ahí. ') + txt;
+      pedir({ titulo: 'Marcar «No aplica»', texto: txt, ok: 'No aplica' }).then(function (v) { if (v) hacer(); });
+    } else if (esSeccion) {
+      pedir({ titulo: 'Marcar «Aplica»', texto: '«' + nombre + '» vuelve a aparecer en esta empresa (con todo lo que tenía) y cuenta en el avance.', ok: 'Aplica' }).then(function (v) { if (v) hacer(); });
+    } else {
+      hacer();
+    }
+  });
 
   function qDeExtra(el) {
     return { e: el.getAttribute('data-e') || B.getAttribute('data-e') || '', c: el.getAttribute('data-c') || '' };
@@ -896,7 +946,7 @@
   }
   if (filesReq) filesReq.addEventListener('change', function () {
     if (!reqActual || !filesReq.files.length) return;
-    subir(filesReq.files, { e: E_ACT, c: reqActual.carpeta, req: reqActual.req });
+    subir(filesReq.files, { e: E_ACT, c: reqActual.carpeta, req: reqActual.req, tc: C_ACT });
   });
   if (ck) ck.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-ck]');
@@ -911,10 +961,11 @@
       return;
     }
     if (op === 'na') {
-      pedir({ titulo: 'Marcar «No aplica»', texto: '«' + nombre + '» quedará en gris con tu nombre y la fecha. Se puede deshacer con «Sí aplica».', ok: 'No aplica' }).then(function (v) { if (v) ckMarcar(req, 'na'); });
+      if (!ADMIN) { toast('Sólo el administrador marca «No aplica».'); return; }
+      pedir({ titulo: 'Marcar «No aplica»', texto: '«' + nombre + '» quedará atenuado con tu nombre y la fecha, y deja de contar en el avance (ni en lo subido ni en el total). Se puede deshacer con «Sí aplica».', ok: 'No aplica' }).then(function (v) { if (v) ckMarcar(req, 'na'); });
       return;
     }
-    if (op === 'aplica') { ckMarcar(req, 'aplica'); return; }
+    if (op === 'aplica') { if (!ADMIN) { toast('Sólo el administrador quita «No aplica».'); return; } ckMarcar(req, 'aplica'); return; }
     if (op === 'quitar') {
       pedir({ titulo: 'Quitar documento del requisito', texto: 'El documento no se borra; sólo deja de contar para «' + nombre + '».', ok: 'Quitar' }).then(function (v) { if (v) ckMarcar(req, 'quitar'); });
       return;

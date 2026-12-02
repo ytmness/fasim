@@ -54,7 +54,7 @@ foreach ($eventos as $ev) $conteo[$ev['tipo']] = ($conteo[$ev['tipo']] ?? 0) + 1
 <title>Calendario por empresa · Panel FASIM</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="/panel/assets/panel.css?v=20261124s">
-<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261201m">
+<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261202q">
 </head>
 <body data-token="<?= fa_h($token) ?>">
 <?php fasim_panel_shell_open('archivo-cal'); ?>
@@ -132,7 +132,7 @@ foreach ($eventos as $ev) $conteo[$ev['tipo']] = ($conteo[$ev['tipo']] ?? 0) + 1
     </main>
 <?php fasim_panel_shell_close(); ?>
 <div class="toast" id="toast"></div>
-<script src="/panel/assets/archivo.js?v=20261201m"></script>
+<script src="/panel/assets/archivo.js?v=20261202q"></script>
 <?php fasim_panel_sidebar_script(); ?>
 </body>
 </html>

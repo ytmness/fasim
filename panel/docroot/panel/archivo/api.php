@@ -167,7 +167,19 @@ try {
         $tipo = fa_clase_carpeta($e, $c);
         $marca = fa_a_papelera_carpeta($e, $c);
         fa_bitacora('papelera_carpeta', $e, $c === '' ? $e : $e . '/' . $c, ['papelera' => $marca, 'tipo' => $tipo]);
-        fa_api_ok(['papelera' => $marca, 'tipo' => $tipo]);
+        fa_api_ok(['papelera' => $marca, 'tipo' => $tipo, 'padre' => fa_c_padre(fa_c_alias_legacy($c))]);
+    }
+
+    /* «No aplica» en una carpeta de Pendientes (antecedentes, PTU, RIT, minutas): sólo el administrador. */
+    if ($accion === 'pendiente_na') {
+        if (!$id['admin']) fa_api_err('Sólo el administrador marca o quita «No aplica».', 403);
+        $op = (string)($_POST['op'] ?? '');
+        if (!in_array($op, ['na', 'aplica'], true)) fa_api_err('Acción inválida.');
+        $emp = fa_pendiente_na($e, $c, $op === 'na');
+        $esSec = in_array(trim($c, '/'), fa_secciones_opcionales(), true);   // PTU / RIT: además se oculta o reaparece
+        fa_bitacora($esSec ? 'seccion_aplica' : 'pendiente_na', $e, $e . '/' . $c, ['op' => $op]);
+        $r = fa_resumen_empresa($emp);
+        fa_api_ok(['semaforo' => $r['semaforo']]);
     }
 
     if ($accion === 'activar_antecedentes') {
@@ -294,13 +306,22 @@ try {
     $nodo = $ctx['nodo'];
     /* Subir desde una fila del checklist: el documento queda asociado al requisito (sólo si la carpeta es la del requisito). */
     $reqSubida = (string)($_POST['req'] ?? '');
-    $asociarA = function (string $nombre) use ($e, $c, $nodo, $reqSubida): bool {
-        if ($reqSubida === '' || !$nodo['tramite'] || $nodo['tipo'] !== 'tsub') return false;
-        $cfg = fa_checklists()['tipos'][(string)$nodo['tramite']['tipo']]['requisitos'] ?? [];
+    /* El trámite sale de la carpeta o, si el requisito apunta a una sección de la empresa (p. ej. «4. RIT»), de «tc». */
+    $tcSubida = trim((string)($_POST['tc'] ?? ''), '/');
+    $asociarA = function (string $nombre) use ($e, $c, $nodo, $reqSubida, $tcSubida): bool {
+        if ($reqSubida === '') return false;
+        $tram = $nodo['tramite'];
+        if (!$tram && $tcSubida !== '') {
+            try { $nt = fa_nodo($e, $tcSubida); $tram = $nt['tipo'] === 'tramite' ? $nt['tramite'] : null; } catch (Throwable $ex) { $tram = null; }
+        }
+        if (!$tram) return false;
+        $tc = fa_tramite_c((int)$tram['anio'], (string)$tram['id']);
+        $cAqui = fa_c_alias_legacy($c);
+        $cfg = fa_checklists()['tipos'][(string)$tram['tipo']]['requisitos'] ?? [];
         foreach ($cfg as $q) {
             if (($q['tipo'] ?? 'archivo') === 'contacto') continue;
-            if ($q['id'] !== $reqSubida || $q['carpeta'] !== $nodo['sub']) continue;
-            fa_checklist_marcar($e, (int)$nodo['tramite']['anio'], (string)$nodo['tramite']['id'], $reqSubida, 'asociar', $c . '/' . $nombre);
+            if ($q['id'] !== $reqSubida || fa_req_carpeta_c($tc, (string)$q['carpeta']) !== $cAqui) continue;
+            fa_checklist_marcar($e, (int)$tram['anio'], (string)$tram['id'], $reqSubida, 'asociar', $cAqui . '/' . $nombre);
             return true;
         }
         return false;

@@ -412,3 +412,26 @@ html[data-vista="lista"] .fa-ckmini{justify-content:flex-start;margin:2px 0 0}
   .fa-nota-form{flex-direction:column;align-items:stretch}
   .fa-ck-h{flex-direction:column}
 }
+
+/* ---- Pizarrón (estructura 3): «No aplica» y eliminar carpeta ---- */
+.fa-luz.gris{background:#b9bbbe}
+.ck-na{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#eceef1;color:#5f6368;font-size:.72rem;font-weight:600;letter-spacing:.02em;vertical-align:middle;text-decoration:none}
+.ck-gris{opacity:.62}
+.ck-gris:hover{opacity:.85}
+.fa-pend-li{display:flex;align-items:center;gap:6px}
+.fa-pend-li>.fa-pend-row{flex:1 1 auto;min-width:0}
+.fa-pend-li>.fa-pend-na{flex:0 0 auto;white-space:nowrap}
+.fa-pend-row.gris{background:#f4f5f6;opacity:.7}
+.fa-pend-row.gris .fa-pend-nombre{color:#6b6e72}
+.fa-pend-row.gris .fa-pend-estado{color:#6b6e72}
+.fd-tb.fd-tb-peligro{color:#b42318}
+.fd-tb.fd-tb-peligro:hover{background:#fff1f1}
+
+/* PTU / RIT por empresa: «Aplica» / «No aplica» (20261202) */
+.fa-opc { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 0 0 1rem; padding: .6rem .9rem; border: 1px solid rgba(0,0,0,.1); border-radius: 10px; background: rgba(0,0,0,.02); }
+.fa-opc.oculta { border-color: #b9b9b9; background: #f3f3f3; }
+.fa-opc-t { font-weight: 600; font-size: .9rem; }
+.fa-opc-aviso { margin: 0; flex-basis: 100%; font-size: .9rem; }
+.fa-opc-l { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+.fa-opc-l li { display: flex; align-items: center; gap: .45rem; }
+.fa-opc-l li.no b { opacity: .55; }

@@ -5,7 +5,9 @@ declare(strict_types=1);
  * Por EMPRESA (sin nivel planta):
  *   1. Antecedentes de registro (2022 hacia atrás, sin años) › 4 subcarpetas fijas
  *   2. Contratos / Revisiones › Año (2023 → año actual, automáticos) › Trámite › 5 subcarpetas fijas + checklist
- *   3. PTU y RIT (subs PTU + RIT) · 4. Minutas y oficios · Otros documentos (admiten documentos directos)
+ *   3. PTU · 4. RIT · 5. Minutas y oficios (admiten documentos directos). Ya no hay «Otros documentos»: lo que había
+ *   pasa a «5. Minutas y oficios › Otros documentos» (carpeta extra) al migrar (estructura 3, pizarrón 2-dic-2026).
+ *   Dentro de cada trámite, «Contratos y/o convenios» tiene CCT inicial, CCT salarial y CCT integral.
  * Carpetas extra (titular/admin crean; creador/admin renombran y mueven) debajo de cualquier sección,
  * salvo en la raíz de la empresa y en la raíz de "2. Contratos / Revisiones" (ahí sólo van años).
  * Los documentos viven FUERA del docroot (FA_DIR) y sólo salen por /panel/archivo/descargar.php.
@@ -25,6 +27,9 @@ const FA_EXTRA_MAX_PROF = 8;           // niveles seguidos de carpetas extra
 const FA_C_MAX_SEG = 24;
 const FA_NOTA_MAX = 2000;
 const FA_REQ_MAX = 60;                 // requisitos por tipo de trámite
+const FA_ESTRUCTURA = 3;               // 3 = pizarrón (3. PTU, 4. RIT, 5. Minutas y oficios; CCT en contratos)
+const FA_MIG_OTROS = 'otros-documentos';          // 5-minutas/<esto>: lo que estaba en «Otros documentos»
+const FA_MIG_PTURIT = 'por-reubicar-ptu-rit';     // 5-minutas/<esto>: lo suelto en la raíz de «PTU y RIT»
 
 /* ---------- Utilidades (v1) ---------- */
 
@@ -159,25 +164,21 @@ function fa_secciones(): array {
         ],
         '2-contratos' => [
             'nombre' => '2. Contratos / Revisiones', 'corto' => 'Contratos / Revisiones',
-            'desc' => 'Por año (2023 en adelante), con trámites', 'archivos' => false, 'extras' => true, 'subs' => [],
+            'desc' => '2023 a la fecha: por año, con trámites', 'archivos' => false, 'extras' => true, 'subs' => [],
         ],
-        '3-ptu-rit' => [
-            'nombre' => '3. PTU y RIT', 'corto' => 'PTU y RIT',
-            'desc' => 'Participación de utilidades y reglamento interior',
-            'archivos' => false, 'extras' => true,
-            'subs' => [
-                'ptu' => 'PTU',
-                'rit' => 'RIT',
-            ],
-        ],
-        '4-minutas' => [
-            'nombre' => '4. Minutas y oficios', 'corto' => 'Minutas y oficios',
-            'desc' => 'Acuerdos firmados, oficios de liberación de delegados, cuotas',
+        '3-ptu' => [
+            'nombre' => '3. PTU', 'corto' => 'PTU',
+            'desc' => 'Participación de los trabajadores en las utilidades',
             'archivos' => true, 'extras' => true, 'subs' => [],
         ],
-        '5-otros' => [
-            'nombre' => 'Otros documentos', 'corto' => 'Otros documentos',
-            'desc' => 'Carpeta libre (p. ej. subcontratos de satélites)',
+        '4-rit' => [
+            'nombre' => '4. RIT', 'corto' => 'RIT',
+            'desc' => 'Reglamento interior de trabajo',
+            'archivos' => true, 'extras' => true, 'subs' => [],
+        ],
+        '5-minutas' => [
+            'nombre' => '5. Minutas y oficios', 'corto' => 'Minutas y oficios',
+            'desc' => 'Acuerdos firmados, oficios de liberación de delegados, cuotas y otros documentos',
             'archivos' => true, 'extras' => true, 'subs' => [],
         ],
     ];
@@ -189,7 +190,7 @@ function fa_antecedentes_catalogo(): array {
         'constancia-legitimacion'      => 'Constancia de legitimación',
         'constancia-representatividad' => 'Constancia de representatividad',
         'resoluciones-positivas'       => 'Resoluciones positivas',
-        'contratos-anteriores'         => 'Contratos anteriores y acuerdos',
+        'contratos-anteriores'         => 'Contratos anteriores y acuerdos (2022 hacia atrás)',
     ];
 }
 
@@ -211,8 +212,6 @@ function fa_seccion_subs(string $seccion, array $emp): array {
 function fa_sub_desc(string $seccion, string $sub): string {
     if ($sub === 'resoluciones-positivas') return 'Sólo resoluciones positivas (no prevenciones)';
     if ($seccion === '1-antecedentes' && $sub === 'contratos-anteriores') return 'Contratos y acuerdos de 2022 hacia atrás';
-    if ($seccion === '3-ptu-rit' && $sub === 'ptu') return 'Participación de utilidades (sin años obligatorios)';
-    if ($seccion === '3-ptu-rit' && $sub === 'rit') return 'Reglamento interior de trabajo';
     return '';
 }
 
@@ -223,14 +222,49 @@ function fa_tramite_subs(): array {
         'resoluciones-positivas'       => 'Resoluciones positivas',
         'fotografias'                  => 'Carpeta de fotografías',
         'constancia-representatividad' => 'Constancia de representatividad',
-        'documentos-consulta'          => 'Documentos de consulta',
+        'documentos-consulta'          => 'Documentos de consultas',
     ];
+}
+
+/* Subcarpetas fijas de «Contratos y/o convenios» dentro de cada trámite. */
+function fa_cct_subs(): array {
+    return [
+        'cct-inicial'  => 'CCT inicial',
+        'cct-salarial' => 'CCT salarial',
+        'cct-integral' => 'CCT integral',
+    ];
+}
+
+/* CCT que corresponde a cada tipo de trámite (para migrar documentos sueltos de «Contratos y/o convenios»). */
+function fa_cct_de_tipo(string $tipo): string {
+    $m = ['contrato-inicial' => 'cct-inicial', 'revision-salarial' => 'cct-salarial', 'revision-integral' => 'cct-integral'];
+    return $m[$tipo] ?? '';
+}
+
+/* Carpetas a las que puede apuntar un requisito. Sin «@»: relativa al trámite. Con «@»: sección de la empresa. */
+function fa_req_carpetas(): array {
+    $out = [];
+    foreach (fa_tramite_subs() as $k => $nom) {
+        $out[$k] = $nom;
+        if ($k === 'contratos-convenios') foreach (fa_cct_subs() as $ck => $cn) $out[$k . '/' . $ck] = $nom . ' › ' . $cn;
+    }
+    foreach (['3-ptu', '4-rit', '5-minutas'] as $k) $out['@' . $k] = fa_secciones()[$k]['nombre'] . ' (de la empresa)';
+    return $out;
+}
+
+function fa_req_carpeta_c(string $tc, string $carpeta): string {
+    return $carpeta !== '' && $carpeta[0] === '@' ? substr($carpeta, 1) : $tc . '/' . $carpeta;
+}
+
+function fa_req_carpeta_nombre(string $carpeta): string {
+    return fa_req_carpetas()[$carpeta] ?? $carpeta;
 }
 
 function fa_tramite_sub_desc(string $sub): string {
     $d = [
         'resoluciones-positivas' => 'Sólo resoluciones positivas (no prevenciones)',
         'documentos-consulta'    => 'Padrón o listados con folios, actas de resultados, cartas poder, INE, carpeta completa subida al Centro',
+        'contratos-convenios'    => 'CCT inicial, CCT salarial y CCT integral',
         'fotografias'            => 'Fotos de la votación o consulta',
     ];
     return $d[$sub] ?? '';
@@ -265,12 +299,13 @@ function fa_tipos_evento(): array {
 /* Nombres de sistema: no pueden usarse como segmento de una carpeta extra. Los choques con carpetas fijas,
    trámites o carpetas extra hermanas se revisan en el nivel donde se crea (fa_extra_slug_libre). */
 function fa_segmentos_reservados(): array {
-    // Incluye claves antiguas (3-ptu, 4-rit, 5-minutas, 6-otros) y catálogo de antecedentes.
+    // Incluye claves de estructuras anteriores (3-ptu-rit, 4-minutas, 5-otros, 6-otros), CCT y catálogo de antecedentes.
     return array_merge(
         array_keys(fa_secciones()),
         array_keys(fa_antecedentes_catalogo()),
         array_keys(fa_tramite_subs()),
-        ['3-ptu', '4-rit', '5-minutas', '6-otros', 'tmp-subidas', 'papelera', 'docs', 'hashes', 'notas', 'mini', 'ptu', 'rit']
+        array_keys(fa_cct_subs()),
+        ['3-ptu-rit', '4-minutas', '5-otros', '6-otros', 'tmp-subidas', 'papelera', 'docs', 'hashes', 'notas', 'mini', 'ptu', 'rit']
     );
 }
 
@@ -495,6 +530,14 @@ function fa_empresa_normalizar(array $emp): array {
     if (!isset($emp['tramites']) || !is_array($emp['tramites'])) $emp['tramites'] = [];
     if (!isset($emp['anios_extra']) || !is_array($emp['anios_extra'])) $emp['anios_extra'] = [];
     $emp['anios_extra'] = array_values(array_unique(array_map('intval', $emp['anios_extra'])));
+    if (isset($emp['no_aplica'])) {
+        $na = [];
+        foreach ((array)$emp['no_aplica'] as $k => $v) {
+            $k = (string)$k;
+            if (is_array($v) && fa_c_ok($k) && $k !== '') $na[$k] = $v;
+        }
+        if ($na) $emp['no_aplica'] = $na; else unset($emp['no_aplica']);
+    }
     if (array_key_exists('antecedentes_subs', $emp)) {
         $cat = fa_antecedentes_catalogo();
         $subs = [];
@@ -602,7 +645,7 @@ function fa_crear_empresa(string $nombre, string $alias = '', array $antecedente
         $nueva = fa_empresa_normalizar([
             'slug' => $slug, 'nombre' => $nombre, 'alias' => fa_limpiar_texto($alias, 120),
             'creado' => fa_ahora()->format('Y-m-d H:i:s'), 'creado_por' => $id['correo'],
-            'tramites' => [], 'anios_extra' => [], 'antecedentes_subs' => $subs,
+            'tramites' => [], 'anios_extra' => [], 'antecedentes_subs' => $subs, 'estructura' => FA_ESTRUCTURA,
         ]);
         $e['empresas'][] = $nueva;
         fa_asegurar_secciones($slug, $nueva);
@@ -637,41 +680,98 @@ function fa_activar_antecedentes(string $e, array $slugs): array {
     });
 }
 
-/* Mueve/fusiona una carpeta de sección antigua y actualiza extras.json. */
-function fa_migrar_ruta_seccion(string $e, string $de, string $a): void {
-    if ($de === '' || $a === '' || $de === $a || !fa_c_ok($de) || !fa_c_ok($a)) return;
-    $base = fa_dir_empresa($e);
-    $src = $base . '/' . $de;
-    $dst = $base . '/' . $a;
-    if (is_dir($src)) {
-        if (!is_dir($dst)) {
-            fa_mkdir(dirname($dst));
-            if (!@rename($src, $dst)) throw new RuntimeException('No se pudo migrar la carpeta ' . $de . '.');
-        } else {
-            foreach (scandir($src) ?: [] as $f) {
-                if ($f === '.' || $f === '..') continue;
-                $from = $src . '/' . $f;
-                $to = $dst . '/' . $f;
-                if (file_exists($to)) {
-                    if (is_dir($from) && is_dir($to)) continue;
-                    $to = $dst . '/' . fa_nombre_libre($dst, $f);
-                }
-                if (!@rename($from, $to)) throw new RuntimeException('No se pudo migrar el contenido de ' . $de . '.');
-            }
-            @rmdir($src);
-        }
-        fa_extras_reubicar($e, $de, $a);
+/* ---------- Migración de estructura (pizarrón, estructura 3) ---------- */
+
+/* Archivos regulares (incluye ocultos) bajo una ruta: para contar lo que se mueve. */
+function fa_contar_todo(string $p): int {
+    if (is_link($p)) return 0;
+    if (is_file($p)) return 1;
+    if (!is_dir($p)) return 0;
+    $n = 0;
+    foreach ((array)scandir($p) as $f) {
+        $f = (string)$f;
+        if ($f === '' || $f === '.' || $f === '..') continue;
+        $n += fa_contar_todo($p . '/' . $f);
     }
+    return $n;
 }
 
-/* Rutas antiguas en enlaces guardados (3-ptu, 4-rit, …). */
+function fa_dir_vacio(string $d): bool {
+    if (!is_dir($d)) return false;
+    foreach ((array)scandir($d) as $f) if ($f !== '.' && $f !== '..') return false;
+    return true;
+}
+
+/*
+ * Mueve $relSrc → $relDst (relativas a docs/<e>/) con fusión recursiva. Nunca sobrescribe: si choca un archivo
+ * (o un archivo con una carpeta), el que llega se renombra con fa_nombre_libre. Anota en $log:
+ *  mapa: [[de, a], ...] (de cada árbol o archivo movido y de cada carpeta fusionada) · movidos · renombres
+ */
+function fa_mover_arbol(string $e, string $relSrc, string $relDst, array &$log): void {
+    $base = fa_dir_empresa($e);
+    $src = $base . '/' . $relSrc;
+    $dst = $base . '/' . $relDst;
+    if (is_link($src) || (!is_dir($src) && !is_file($src))) return;
+    if (!file_exists($dst)) {
+        $n = fa_contar_todo($src);
+        fa_mkdir(dirname($dst));
+        if (!@rename($src, $dst)) throw new RuntimeException('No se pudo migrar ' . $relSrc . '.');
+        $log['movidos'] += $n;
+        $log['mapa'][] = [$relSrc, $relDst];
+        return;
+    }
+    if (is_dir($src) && is_dir($dst) && !is_link($dst)) {
+        foreach ((array)scandir($src) as $f) {
+            $f = (string)$f;
+            if ($f === '' || $f === '.' || $f === '..') continue;
+            fa_mover_arbol($e, $relSrc . '/' . $f, $relDst . '/' . $f, $log);
+        }
+        $log['mapa'][] = [$relSrc, $relDst];
+        if (!@rmdir($src)) $log['quedan'][] = $relSrc;
+        return;
+    }
+    $dir = dirname($dst);
+    $nuevo = fa_nombre_libre($dir, basename($dst));
+    $relNuevo = fa_c_padre($relDst) === '' ? $nuevo : fa_c_padre($relDst) . '/' . $nuevo;
+    $n = fa_contar_todo($src);
+    if (!@rename($src, $dir . '/' . $nuevo)) throw new RuntimeException('No se pudo migrar ' . $relSrc . '.');
+    $log['movidos'] += $n;
+    $log['renombres'][] = [$relSrc, $relNuevo];
+    $log['mapa'][] = [$relSrc, $relNuevo];
+}
+
+/* Aplica el mapa de la migración a una ruta (gana la coincidencia más larga). null si no cambia. */
+function fa_mapa_aplicar(array $mapa, string $p): ?string {
+    $mejor = null; $largo = -1;
+    foreach ($mapa as [$de, $a]) {
+        if ($p === $de || strpos($p, $de . '/') === 0) {
+            if (strlen($de) > $largo) { $largo = strlen($de); $mejor = $a . substr($p, strlen($de)); }
+        }
+    }
+    return ($mejor !== null && $mejor !== $p) ? $mejor : null;
+}
+
+/* Registra una carpeta extra creada por la migración (si no estaba ya registrada). */
+function fa_registrar_extra_migracion(string $e, string $c, string $nombre): void {
+    $j = fa_extras();
+    foreach ($j['carpetas'] as $x) if ($x['e'] === $e && $x['c'] === $c) return;
+    $j['carpetas'][] = ['e' => $e, 'c' => $c, 'nombre' => $nombre, 'creador' => 'migracion', 'creador_nombre' => 'Migración (pizarrón)',
+                        'creado' => fa_ahora()->format('Y-m-d H:i:s')];
+    fa_guardar_extras($j);
+}
+
+/* Rutas de estructuras anteriores en enlaces guardados o en la papelera. */
 function fa_c_alias_legacy(string $c): string {
     $c = trim($c, '/');
+    if ($c === '3-ptu-rit') return '3-ptu';
+    if ($c === '5-otros' || $c === '6-otros') return '5-minutas';
     $map = [
-        '3-ptu' => '3-ptu-rit/ptu',
-        '4-rit' => '3-ptu-rit/rit',
-        '5-minutas' => '4-minutas',
-        '6-otros' => '5-otros',
+        '3-ptu-rit/ptu' => '3-ptu',
+        '3-ptu-rit/rit' => '4-rit',
+        '3-ptu-rit' => '5-minutas/' . FA_MIG_PTURIT,
+        '4-minutas' => '5-minutas',
+        '5-otros' => '5-minutas/' . FA_MIG_OTROS,
+        '6-otros' => '5-minutas/' . FA_MIG_OTROS,
     ];
     foreach ($map as $de => $a) {
         if ($c === $de) return $a;
@@ -680,28 +780,129 @@ function fa_c_alias_legacy(string $c): string {
     return $c;
 }
 
+/* Carpetas fijas que deben existir (para saber si falta crear alguna). */
+function fa_dirs_fijos(string $e, ?array $emp): array {
+    $out = [];
+    $emp = $emp ?: ['antecedentes_subs' => [], 'tramites' => []];
+    foreach (fa_secciones() as $k => $s) {
+        if (!fa_seccion_activa($emp, $k)) continue;           // «No aplica»: no se crea (si ya existe, se conserva tal cual)
+        $out[] = $k;
+        foreach (array_keys(fa_seccion_subs($k, $emp)) as $sub) $out[] = $k . '/' . $sub;
+    }
+    foreach (fa_tramites($emp) as $t) {
+        $tc = fa_tramite_c((int)$t['anio'], (string)$t['id']);
+        foreach (array_keys(fa_tramite_subs()) as $s) $out[] = $tc . '/' . $s;
+        foreach (array_keys(fa_cct_subs()) as $s) $out[] = $tc . '/contratos-convenios/' . $s;
+    }
+    return $out;
+}
+
 function fa_secciones_desactualizadas(string $e): bool {
     $base = fa_dir_empresa($e);
     if (!is_dir($base)) return false;
-    if (is_dir($base . '/3-ptu') || is_dir($base . '/4-rit') || is_dir($base . '/5-minutas') || is_dir($base . '/6-otros')) return true;
-    if (!is_dir($base . '/3-ptu-rit') || !is_dir($base . '/3-ptu-rit/ptu') || !is_dir($base . '/3-ptu-rit/rit')) return true;
-    if (!is_dir($base . '/4-minutas') || !is_dir($base . '/5-otros')) return true;
+    $emp = fa_empresa($e);
+    if ($emp && (int)($emp['estructura'] ?? 0) < FA_ESTRUCTURA) return true;
+    foreach (['3-ptu-rit', '4-minutas', '5-otros', '6-otros'] as $v) if (is_dir($base . '/' . $v)) return true;
+    foreach (fa_dirs_fijos($e, $emp) as $d) if (!is_dir($base . '/' . $d)) return true;
     return false;
 }
 
 function fa_asegurar_secciones(string $e, ?array $emp = null): void {
-    // Estructura previa: 3-ptu y 4-rit sueltas → 3-ptu-rit/{ptu,rit}; 5-minutas→4; 6-otros→5.
-    fa_migrar_ruta_seccion($e, '3-ptu', '3-ptu-rit/ptu');
-    fa_migrar_ruta_seccion($e, '4-rit', '3-ptu-rit/rit');
-    fa_migrar_ruta_seccion($e, '5-minutas', '4-minutas');
-    fa_migrar_ruta_seccion($e, '6-otros', '5-otros');
     $emp = $emp ?? fa_empresa($e);
-    foreach (fa_secciones() as $k => $s) {
-        fa_mkdir(fa_dir_empresa($e) . '/' . $k);
-        foreach (array_keys(fa_seccion_subs($k, $emp ?: ['antecedentes_subs' => []])) as $sub) {
-            fa_mkdir(fa_dir_empresa($e) . '/' . $k . '/' . $sub);
+    foreach (fa_dirs_fijos($e, $emp) as $d) fa_mkdir(fa_dir_empresa($e) . '/' . $d);
+}
+
+/*
+ * Estructura 3 (pizarrón). Sin candado propio: llamar dentro de fa_con_candado. No borra nada; sólo mueve,
+ * fusiona (recursivo) y renombra lo que choca. Regresa el reporte (también se guarda en FA_DIR/migracion-v3/).
+ */
+function fa_migrar_estructura_v3(string $e): array {
+    $log = ['empresa' => $e, 'fecha' => fa_ahora()->format('Y-m-d H:i:s'), 'movidos' => 0, 'mapa' => [], 'renombres' => [],
+            'quedan' => [], 'sin_ubicar' => [], 'extras_creadas' => [], 'checklist' => 0, 'extras' => 0];
+    $emp = fa_empresa($e);
+    if (!$emp) return $log;
+    $base = fa_dir_empresa($e);
+    if (!is_dir($base)) return $log;
+
+    // 1) Secciones: 3-ptu-rit/{ptu,rit} → 3-ptu, 4-rit; 4-minutas → 5-minutas.
+    fa_mover_arbol($e, '3-ptu-rit/ptu', '3-ptu', $log);
+    fa_mover_arbol($e, '3-ptu-rit/rit', '4-rit', $log);
+    fa_mover_arbol($e, '4-minutas', '5-minutas', $log);
+    // 2) Lo que quede suelto en la raíz de «PTU y RIT» (carpetas extra o archivos) no se puede ubicar solo.
+    if (is_dir($base . '/3-ptu-rit')) {
+        if (fa_dir_vacio($base . '/3-ptu-rit')) { @rmdir($base . '/3-ptu-rit'); }
+        else {
+            $dest = '5-minutas/' . FA_MIG_PTURIT;
+            fa_mover_arbol($e, '3-ptu-rit', $dest, $log);
+            $log['extras_creadas'][] = $dest;
+            $log['sin_ubicar'][] = ['de' => '3-ptu-rit (raíz)', 'a' => $dest];
         }
     }
+    // 3) «Otros documentos» (5-otros de a19a3a0 o 6-otros anterior) → 5. Minutas y oficios › Otros documentos.
+    foreach (['5-otros', '6-otros'] as $v) {
+        if (!is_dir($base . '/' . $v)) continue;
+        if (fa_dir_vacio($base . '/' . $v)) { @rmdir($base . '/' . $v); continue; }
+        $dest = '5-minutas/' . FA_MIG_OTROS;
+        fa_mover_arbol($e, $v, $dest, $log);
+        if (!in_array($dest, $log['extras_creadas'], true)) $log['extras_creadas'][] = $dest;
+    }
+    // 4) Dentro de cada trámite: documentos sueltos de «Contratos y/o convenios» → su CCT.
+    foreach (fa_tramites($emp) as $t) {
+        $cc = fa_tramite_c((int)$t['anio'], (string)$t['id']) . '/contratos-convenios';
+        if (!is_dir($base . '/' . $cc)) continue;
+        $cct = fa_cct_de_tipo((string)$t['tipo']);
+        foreach ((array)scandir($base . '/' . $cc) as $f) {
+            $f = (string)$f;
+            if ($f === '' || $f[0] === '.' || !is_file($base . '/' . $cc . '/' . $f) || is_link($base . '/' . $cc . '/' . $f)) continue;
+            if ($cct === '') { $log['sin_ubicar'][] = ['de' => $cc . '/' . $f, 'a' => $cc . ' (se queda; trámite ' . $t['tipo'] . ')']; continue; }
+            fa_mover_arbol($e, $cc . '/' . $f, $cc . '/' . $cct . '/' . $f, $log);
+        }
+    }
+
+    // 5) Registros que guardan rutas: carpetas extra, requisitos ↔ documento, caché de hashes.
+    $mapa = $log['mapa'];
+    if ($mapa) {
+        $j = fa_extras(); $vistos = []; $nuevas = [];
+        foreach ($j['carpetas'] as $x) {
+            if ($x['e'] === $e) {
+                $n = fa_mapa_aplicar($mapa, (string)$x['c']);
+                if ($n !== null) { $x['c'] = $n; $log['extras']++; }
+                if (isset($vistos[$x['c']])) continue;
+                $vistos[$x['c']] = 1;
+            }
+            $nuevas[] = $x;
+        }
+        $j['carpetas'] = $nuevas;
+        fa_guardar_extras($j);
+        $cuenta = 0;
+        fa_checklist_reubicar($e, function (string $doc) use ($mapa, &$cuenta) {
+            $n = fa_mapa_aplicar($mapa, $doc);
+            if ($n !== null) $cuenta++;
+            return $n;
+        });
+        $log['checklist'] = $cuenta;
+        $cache = fa_hash_cache_leer($e);
+        if ($cache) {
+            $nc = [];
+            foreach ($cache as $rel => $v) { $n = fa_mapa_aplicar($mapa, (string)$rel); $nc[$n ?? (string)$rel] = $v; }
+            fa_hash_cache_escribir($e, $nc);
+        }
+    }
+    foreach ($log['extras_creadas'] as $c) {
+        fa_registrar_extra_migracion($e, $c, $c === '5-minutas/' . FA_MIG_OTROS ? 'Otros documentos' : 'Por reubicar (estaba en PTU y RIT)');
+    }
+
+    // 6) Carpetas fijas que falten y marca de versión.
+    fa_editar_empresa($e, function (array &$em) { $em['estructura'] = FA_ESTRUCTURA; });
+    fa_asegurar_secciones($e);
+    $log['n_mapa'] = count($log['mapa']);
+    fa_mkdir(FA_DIR . '/migracion-v3');
+    fa_json_escribir(FA_DIR . '/migracion-v3/' . $e . '-' . fa_ahora()->format('Ymd-His') . '.json', $log);
+    if ($log['movidos'] || $log['renombres'] || $log['sin_ubicar']) {
+        fa_bitacora('migrar_estructura', $e, $e, ['version' => FA_ESTRUCTURA, 'movidos' => $log['movidos'],
+            'renombres' => count($log['renombres']), 'sin_ubicar' => count($log['sin_ubicar'])]);
+    }
+    return $log;
 }
 
 /* Migra antecedentes fijos antiguos → lista opcional por empresa (solo conserva carpetas con archivos). */
@@ -742,11 +943,16 @@ function fa_migrar_antecedentes_opcionales(string $e): void {
 function fa_preparar_empresa(string $e): void {
     if ($e === '' || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $e)) return;
     $emp = fa_empresa($e);
-    $migAnte = $emp && !array_key_exists('antecedentes_subs', $emp);
+    if (!$emp) return;
+    $migAnte = !array_key_exists('antecedentes_subs', $emp);
     if (!fa_secciones_desactualizadas($e) && !$migAnte) return;
-    fa_con_candado(function () use ($e, $migAnte) {
-        if ($migAnte) fa_migrar_antecedentes_opcionales($e);
-        if (fa_secciones_desactualizadas($e)) fa_asegurar_secciones($e);
+    fa_con_candado(function () use ($e) {
+        $emp = fa_empresa($e);
+        if (!$emp) return;
+        if (!array_key_exists('antecedentes_subs', $emp)) fa_migrar_antecedentes_opcionales($e);
+        $emp = fa_empresa($e);
+        if ((int)($emp['estructura'] ?? 0) < FA_ESTRUCTURA) fa_migrar_estructura_v3($e);
+        elseif (fa_secciones_desactualizadas($e)) fa_asegurar_secciones($e);
     });
 }
 
@@ -796,6 +1002,7 @@ function fa_crear_tramite(string $e, int $anio, string $tipo, string $nombre = '
                 if ($n > 200) throw new RuntimeException('No se pudo asignar un nombre al trámite.');
             } while ($ocupado);
             foreach (array_keys(fa_tramite_subs()) as $s) fa_mkdir(fa_dir_empresa($e) . '/' . $c . '/' . $s);
+            foreach (array_keys(fa_cct_subs()) as $s) fa_mkdir(fa_dir_empresa($e) . '/' . $c . '/contratos-convenios/' . $s);
             $t = [
                 'id' => $tid, 'anio' => $anio, 'tipo' => $tipo, 'nombre' => $nombre,
                 'creado' => fa_ahora()->format('Y-m-d H:i:s'), 'creador' => $id['correo'], 'creador_nombre' => $id['nombre'],
@@ -873,6 +1080,8 @@ function fa_nodo(string $e, string $c, ?array $emp = null): array {
             $sig = ['tipo' => 'tramite', 'tramite' => $t, 'nombre' => fa_tramite_titulo($t), 'archivos' => false, 'extras' => true];
         } elseif ($n['tipo'] === 'tramite' && isset(fa_tramite_subs()[$s])) {
             $sig = ['tipo' => 'tsub', 'sub' => $s, 'nombre' => fa_tramite_subs()[$s], 'archivos' => true, 'extras' => true];
+        } elseif ($n['tipo'] === 'tsub' && $n['sub'] === 'contratos-convenios' && isset(fa_cct_subs()[$s])) {
+            $sig = ['tipo' => 'tsub', 'sub' => 'contratos-convenios/' . $s, 'nombre' => fa_cct_subs()[$s], 'archivos' => true, 'extras' => true];
         } elseif ($n['extras'] && ($x = fa_extra($e, $acc))) {
             $prof = $n['tipo'] === 'extra' ? $n['prof_extra'] + 1 : 1;
             if ($prof > FA_EXTRA_MAX_PROF) throw new InvalidArgumentException('Carpeta no encontrada.');
@@ -915,7 +1124,10 @@ function fa_carpeta_archivos(string $e, string $c): array {
 function fa_hijos_fijos(array $n): array {
     $out = [];
     if ($n['tipo'] === 'raiz') {
-        foreach (fa_secciones() as $k => $s) $out[] = [$k, $s['nombre'], 'seccion', $s['desc']];
+        foreach (fa_secciones() as $k => $s) {
+            if (!fa_seccion_activa($n['emp'], $k)) continue;   // PTU / RIT en «No aplica»: oculta (no se borra nada)
+            $out[] = [$k, $s['nombre'], 'seccion', $s['desc']];
+        }
     } elseif ($n['tipo'] === 'seccion' && $n['seccion'] === '2-contratos') {
         foreach (fa_anios_empresa($n['emp']) as $a) $out[] = [(string)$a, (string)$a, 'anio', ''];
     } elseif ($n['tipo'] === 'seccion') {
@@ -924,6 +1136,8 @@ function fa_hijos_fijos(array $n): array {
         foreach (fa_tramites($n['emp'], $n['anio']) as $t) $out[] = [(string)$t['id'], fa_tramite_titulo($t), 'tramite', ''];
     } elseif ($n['tipo'] === 'tramite') {
         foreach (fa_tramite_subs() as $k => $nom) $out[] = [$k, $nom, 'tsub', fa_tramite_sub_desc($k)];
+    } elseif ($n['tipo'] === 'tsub' && $n['sub'] === 'contratos-convenios') {
+        foreach (fa_cct_subs() as $k => $nom) $out[] = [$k, $nom, 'tsub', ''];
     }
     return $out;
 }
@@ -1477,7 +1691,7 @@ function fa_checklists_def(): array {
         $r('fotos-votacion', 'Fotografías de la votación', 'fotografias'),
     ];
     return [
-        'version' => 1,
+        'version' => 2,
         'tipos' => [
             'contrato-inicial' => ['descripcion' => 'Requisitos Constancia de Representatividad', 'requisitos' => [
                 $real('csf', 'Constancia de Situación Fiscal', 'documentos-consulta'),
@@ -1495,22 +1709,22 @@ function fa_checklists_def(): array {
                 $real('ine-representante-legal', 'INE representante legal', 'documentos-consulta'),
                 $real('comprobante-domicilio', 'Comprobante de domicilio no mayor a 3 meses', 'documentos-consulta'),
                 $real('csf-apertura', 'Constancia de situación fiscal y apertura de establecimiento', 'documentos-consulta'),
-                $real('tabulador-pdf', 'Tabulador PDF', 'contratos-convenios'),
-                $real('tabulador-excel', 'Tabulador Excel', 'contratos-convenios'),
+                $real('tabulador-pdf', 'Tabulador PDF', 'contratos-convenios/cct-integral'),
+                $real('tabulador-excel', 'Tabulador Excel', 'contratos-convenios/cct-integral'),
                 $real('padron-excel', 'Padrón Excel en formato del Centro Federal', 'documentos-consulta'),
                 $real('padron-pdf', 'Padrón en formato del Centro Federal PDF', 'documentos-consulta'),
                 $real('contacto-empresa', 'Contacto de la empresa (nombre, correo y teléfono)', 'documentos-consulta', 'contacto'),
-                $real('contrato-firmado', 'Contrato firmado', 'contratos-convenios'),
-                $real('convenio-firmado', 'Convenio firmado', 'contratos-convenios'),
+                $real('contrato-firmado', 'Contrato firmado', 'contratos-convenios/cct-integral'),
+                $real('convenio-firmado', 'Convenio firmado', 'contratos-convenios/cct-integral'),
                 $real('antecedente-resolucion', 'Antecedente depositado y su resolución', 'resoluciones-positivas'),
                 $real('convocatoria-pdf', 'Convocatoria PDF', 'documentos-consulta'),
                 $real('evidencia-convocatoria', 'Evidencia de publicación de la convocatoria', 'fotografias'),
             ]],
             'revision-salarial' => ['descripcion' => 'Requisitos para subir CCT salarial', 'requisitos' => [
-                $real('convenio', 'Convenio', 'contratos-convenios'),
-                $real('tabulador-excel', 'Tabulador Excel', 'contratos-convenios'),
-                $real('tabulador-pdf', 'Tabulador PDF', 'contratos-convenios'),
-                $real('antecedente', 'Antecedente', 'contratos-convenios'),
+                $real('convenio', 'Convenio', 'contratos-convenios/cct-salarial'),
+                $real('tabulador-excel', 'Tabulador Excel', 'contratos-convenios/cct-salarial'),
+                $real('tabulador-pdf', 'Tabulador PDF', 'contratos-convenios/cct-salarial'),
+                $real('antecedente', 'Antecedente', 'contratos-convenios/cct-salarial'),
                 $real('resolucion-positiva', 'Resolución positiva', 'resoluciones-positivas'),
                 $real('ine-representante-legal', 'INE representante legal PDF', 'documentos-consulta'),
                 $real('poder', 'Poder PDF', 'documentos-consulta'),
@@ -1520,12 +1734,19 @@ function fa_checklists_def(): array {
                 $real('csf', 'CSF de la empresa (constancia de situación fiscal)', 'documentos-consulta'),
             ]],
             'reglamento-interior' => ['requisitos' => [
-                $r('reglamento-firmado', 'Reglamento interior firmado', 'contratos-convenios'),
-                $r('acta-comision-mixta', 'Acta de la comisión mixta', 'documentos-consulta'),
-                $r('resolucion', 'Constancia de depósito / resolución positiva', 'resoluciones-positivas'),
+                $r('reglamento-firmado', 'Reglamento interior firmado', '@4-rit'),
+                $r('acta-comision-mixta', 'Acta de la comisión mixta', '@4-rit'),
+                $r('resolucion', 'Constancia de depósito / resolución positiva', '@4-rit'),
             ]],
         ],
     ];
+}
+
+/* checklists.json guardado con la estructura anterior: «contratos-convenios» pasa al CCT del trámite y el reglamento a RIT. */
+function fa_req_carpeta_migrar(string $carpeta, string $tipo, string $id = ''): string {
+    if ($tipo === 'reglamento-interior' && in_array($id, ['reglamento-firmado', 'acta-comision-mixta', 'resolucion'], true)) return '@4-rit';
+    if ($carpeta === 'contratos-convenios' && ($cct = fa_cct_de_tipo($tipo)) !== '') return 'contratos-convenios/' . $cct;
+    return $carpeta;
 }
 
 function fa_req_normalizar(array $q): ?array {
@@ -1533,7 +1754,8 @@ function fa_req_normalizar(array $q): ?array {
     $nombre = fa_limpiar_texto((string)($q['nombre'] ?? ''), 140);
     $carpeta = (string)($q['carpeta'] ?? '');
     if ($nombre === '') return null;
-    if (!isset(fa_tramite_subs()[$carpeta])) $carpeta = 'documentos-consulta';
+    $carpeta = fa_req_carpeta_migrar($carpeta, (string)($q['_tipo_tramite'] ?? ''), $id);
+    if (!isset(fa_req_carpetas()[$carpeta])) $carpeta = 'documentos-consulta';
     if (!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $id) || strlen($id) > 60) $id = '';
     $tipo = (string)($q['tipo'] ?? 'archivo');
     if (!in_array($tipo, ['archivo', 'contacto'], true)) $tipo = 'archivo';
@@ -1558,12 +1780,14 @@ function fa_contacto_completo(array $d): bool {
 function fa_checklists(): array {
     $def = fa_checklists_def();
     $j = fa_json_leer(FA_DIR . '/checklists.json', $def);
-    $out = ['version' => 1, 'tipos' => [], 'actualizado' => (string)($j['actualizado'] ?? ''), 'por' => (string)($j['por'] ?? '')];
+    $out = ['version' => 2, 'tipos' => [], 'actualizado' => (string)($j['actualizado'] ?? ''), 'por' => (string)($j['por'] ?? '')];
+    $viejo = (int)($j['version'] ?? 1) < 2;
     foreach (fa_tipos_tramite() as $tipo => $nom) {
         $lista = $j['tipos'][$tipo]['requisitos'] ?? ($def['tipos'][$tipo]['requisitos'] ?? []);
         $reqs = []; $ids = [];
         foreach ((array)$lista as $q) {
             if (!is_array($q)) continue;
+            if ($viejo) $q['_tipo_tramite'] = $tipo;
             $q = fa_req_normalizar($q);
             if (!$q || $q['id'] === '' || isset($ids[$q['id']])) continue;
             $ids[$q['id']] = 1;
@@ -1581,7 +1805,7 @@ function fa_guardar_checklists(array $tipos): array {
     $id = fa_identidad();
     if (empty($id['admin']) || !fa_via_es_zoho($id)) throw new RuntimeException('Sólo el administrador puede editar los requisitos.');
     return fa_con_candado(function () use ($tipos, $id) {
-        $out = ['version' => 1, 'tipos' => [], 'actualizado' => fa_ahora()->format('Y-m-d H:i:s'), 'por' => $id['correo']];
+        $out = ['version' => 2, 'tipos' => [], 'actualizado' => fa_ahora()->format('Y-m-d H:i:s'), 'por' => $id['correo']];
         $actual = fa_checklists();
         foreach (fa_tipos_tramite() as $tipo => $nom) {
             /* Un tipo que no viene en la petición conserva sus requisitos actuales. */
@@ -1618,7 +1842,8 @@ function fa_guardar_checklists(array $tipos): array {
     });
 }
 
-/* Estado de cada requisito de un trámite: verde (documento asociado que existe), gris (No aplica), rojo (falta). */
+/* Estado de cada requisito de un trámite: verde (documento asociado que existe), gris (No aplica), rojo (falta).
+   «No aplica» (sólo admin) no cuenta en el avance: ni en lo listo ni en el total. */
 function fa_checklist_estado(array $emp, array $t): array {
     $cfg = fa_checklists()['tipos'][(string)$t['tipo']] ?? ['requisitos' => []];
     $marcas = is_array($t['checklist'] ?? null) ? $t['checklist'] : [];
@@ -1630,36 +1855,44 @@ function fa_checklist_estado(array $emp, array $t): array {
     foreach ($cfg['requisitos'] as $q) {
         $m = $marcas[$q['id']] ?? null;
         $estado = 'rojo'; $doc = ''; $docNombre = '';
+        $reqC = fa_req_carpeta_c($tc, (string)$q['carpeta']);
         $esContacto = ($q['tipo'] ?? 'archivo') === 'contacto';
         $datos = $esContacto ? fa_contacto_limpiar(is_array($m) && is_array($m['datos'] ?? null) ? $m['datos'] : []) : null;
-        if (is_array($m) && !empty($m['na'])) {
+        $seccionNa = false;
+        if (strpos((string)$q['carpeta'], '@') === 0 && !fa_seccion_activa($emp, substr((string)$q['carpeta'], 1))) $seccionNa = true;
+        if ($seccionNa || (is_array($m) && !empty($m['na']))) {
             $estado = 'gris';
         } elseif ($esContacto) {
             if (fa_contacto_completo($datos)) $estado = 'verde';
         } elseif (is_array($m) && !empty($m['doc'])) {
             $doc = (string)$m['doc'];
-            if (strpos($doc, $tc . '/') === 0 && strpos($doc, '..') === false && is_file($base . $doc)) {
+            if ((strpos($doc, $tc . '/') === 0 || strpos($doc, $reqC . '/') === 0) && strpos($doc, '..') === false && is_file($base . $doc)) {
                 $estado = 'verde';
                 $docNombre = basename($doc);
             }
         }
         $sinAsociar = 0;
         if ($estado === 'rojo' && !$esContacto) {
-            foreach (fa_listar($base . $tc . '/' . $q['carpeta']) as $f) {
-                if (!isset($asociados[$tc . '/' . $q['carpeta'] . '/' . $f['nombre']])) $sinAsociar++;
+            foreach (fa_listar($base . $reqC) as $f) {
+                if (!isset($asociados[$reqC . '/' . $f['nombre']])) $sinAsociar++;
             }
         }
         $tot[$estado]++;
         $filas[] = $q + [
             'estado' => $estado, 'doc' => $estado === 'verde' ? $doc : '', 'doc_nombre' => $docNombre,
             'doc_perdido' => (!$esContacto && $estado === 'rojo' && is_array($m) && !empty($m['doc'])),
-            'carpeta_nombre' => $esContacto ? 'Datos de contacto' : (fa_tramite_subs()[$q['carpeta']] ?? $q['carpeta']),
+            'carpeta_c' => $reqC,
+            'carpeta_nombre' => $esContacto ? 'Datos de contacto' : fa_req_carpeta_nombre((string)$q['carpeta']),
             'datos' => $datos, 'datos_incompletos' => ($esContacto && $estado === 'rojo' && $datos && implode('', $datos) !== ''),
             'por' => is_array($m) ? (string)($m['nombre'] ?? $m['por'] ?? '') : '', 'fecha' => is_array($m) ? (string)($m['fecha'] ?? '') : '',
             'sin_asociar' => $sinAsociar,
+            'seccion_na' => $seccionNa,
         ];
     }
-    return ['filas' => $filas, 'total' => count($filas), 'descripcion' => (string)($cfg['descripcion'] ?? '')] + $tot;
+    $aplican = $tot['verde'] + $tot['rojo'];
+    return ['filas' => $filas, 'total' => count($filas), 'aplican' => $aplican,
+            'pct' => $aplican ? (int)round(100 * $tot['verde'] / $aplican) : 100,
+            'descripcion' => (string)($cfg['descripcion'] ?? '')] + $tot;
 }
 
 /* op: asociar (doc = ruta c del documento) | quitar | na | aplica | contacto (datos = nombre, correo, telefono) */
@@ -1678,13 +1911,17 @@ function fa_checklist_marcar(string $e, int $anio, string $tid, string $req, str
                 $esContacto = ($existe['tipo'] ?? 'archivo') === 'contacto';
                 if ($esContacto && $op === 'asociar') throw new InvalidArgumentException('Este requisito se llena con datos de contacto, no con un documento.');
                 if (!$esContacto && $op === 'contacto') throw new InvalidArgumentException('Este requisito es un documento.');
+                if (($op === 'na' || $op === 'aplica') && empty($id['admin'])) {
+                    throw new RuntimeException('Sólo el administrador marca o quita «No aplica».');
+                }
                 if (!is_array($t['checklist'] ?? null)) $t['checklist'] = [];
                 $sello = ['por' => $id['correo'], 'nombre' => $id['nombre'], 'fecha' => fa_ahora()->format('Y-m-d H:i:s')];
                 if ($op === 'asociar') {
                     $tc = fa_tramite_c($anio, $tid);
+                    $reqC = fa_req_carpeta_c($tc, (string)$existe['carpeta']);
                     $doc = trim($doc, '/');
                     $f = basename($doc);
-                    if (strpos($doc, $tc . '/') !== 0 || strpos($doc, '..') !== false || !fa_archivo_valido_nombre($f)
+                    if ((strpos($doc, $tc . '/') !== 0 && strpos($doc, $reqC . '/') !== 0) || strpos($doc, '..') !== false || !fa_archivo_valido_nombre($f)
                         || !fa_c_ok(fa_c_padre($doc)) || !is_file(fa_dir_empresa($e) . '/' . $doc)) {
                         throw new InvalidArgumentException('Elige un documento de este trámite.');
                     }
@@ -1697,6 +1934,8 @@ function fa_checklist_marcar(string $e, int $anio, string $tid, string $req, str
                     else $t['checklist'][$req] = ['datos' => $d] + $sello;
                 } elseif ($op === 'na') {
                     $t['checklist'][$req] = ['na' => true] + $sello;
+                } elseif ($op === 'aplica') {
+                    if (is_array($t['checklist'][$req] ?? null) && !empty($t['checklist'][$req]['na'])) unset($t['checklist'][$req]);
                 } else {
                     unset($t['checklist'][$req]);
                 }
@@ -1708,13 +1947,27 @@ function fa_checklist_marcar(string $e, int $anio, string $tid, string $req, str
     });
 }
 
-/* Documentos de un trámite (recursivo, para "Asociar…"). [[c_del_doc, etiqueta], ...] */
+/* Documentos de un trámite (recursivo, para "Asociar…") más los de las carpetas de la empresa a las que apuntan
+   sus requisitos (p. ej. «4. RIT»). [[c_del_doc, etiqueta], ...] */
 function fa_docs_tramite(string $e, int $anio, string $tid): array {
     $tc = fa_tramite_c($anio, $tid);
+    $pref = [$tc . '/'];
+    $emp = fa_empresa($e);
+    $t = $emp ? fa_tramite($emp, $anio, $tid) : null;
+    if ($t) {
+        foreach (fa_checklists()['tipos'][(string)$t['tipo']]['requisitos'] ?? [] as $q) {
+            $carp = (string)$q['carpeta'];
+            if ($carp !== '' && $carp[0] === '@') $pref[] = substr($carp, 1) . '/';
+        }
+    }
+    $pref = array_values(array_unique($pref));
     $out = [];
     foreach (fa_archivos_empresa($e) as [$rel, $abs, $s, $m]) {
-        if (strpos($rel, $tc . '/') !== 0) continue;
-        $out[] = [$rel, fa_ruta_legible($e, $rel, $tc)];
+        foreach ($pref as $p) {
+            if (strpos($rel, $p) !== 0) continue;
+            $out[] = [$rel, fa_ruta_legible($e, $rel, $p === $tc . '/' ? $tc : '')];
+            break;
+        }
     }
     usort($out, function ($a, $b) { return strcmp($a[1], $b[1]); });
     return $out;
@@ -1943,7 +2196,7 @@ function fa_papelera(string $eslug): array {
     return $out;
 }
 
-/* Restaura a su carpeta; si esa carpeta ya no existe (o era de la estructura anterior), a "Otros documentos". */
+/* Restaura a su carpeta (rutas de estructuras anteriores se traducen); si ya no existe, a «5. Minutas y oficios». */
 function fa_restaurar(string $eslug, string $marca): string {
     if (!fa_es_marca_papelera($marca)) throw new InvalidArgumentException('Elemento inválido.');
     return fa_con_candado(function () use ($eslug, $marca) {
@@ -1956,7 +2209,7 @@ function fa_restaurar(string $eslug, string $marca): string {
         if ($c !== null) {
             try { [$dir, $ctx] = fa_carpeta_archivos($eslug, $c); } catch (InvalidArgumentException $ex) { $dir = null; }
         }
-        if ($dir === null) { [$dir, $ctx] = fa_carpeta_archivos($eslug, '5-otros'); $aOtros = true; }
+        if ($dir === null) { [$dir, $ctx] = fa_carpeta_archivos($eslug, '5-minutas'); $aOtros = true; }
         $nuevo = fa_nombre_libre($dir, $f);
         if (!rename($src . '/' . $f, $dir . '/' . $nuevo)) throw new RuntimeException('No se pudo restaurar.');
         fa_json_escribir($src . '/.meta.json', $meta + ['restaurado' => fa_ahora()->format('Y-m-d H:i:s'),
@@ -2078,7 +2331,7 @@ function fa_restaurar_carpeta(string $marca): string {
         }
         $tipo = (string)($meta['tipo'] ?? '');
         $e = strtolower((string)($meta['empresa'] ?? ''));
-        $c = trim((string)($meta['c'] ?? ''), '/');
+        $c = fa_c_alias_legacy(trim((string)($meta['c'] ?? ''), '/'));
         $frag = $meta['fragmento'] ?? null;
         if (!is_array($frag) || !preg_match('/^[a-z0-9-]+$/', $e) || !fa_c_ok($c)) throw new InvalidArgumentException('Origen inválido.');
         $destDocs = fa_dir_empresa($e) . ($c === '' ? '' : '/' . $c);
@@ -2125,6 +2378,7 @@ function fa_restaurar_carpeta(string $marca): string {
         $lista = (array)($meta['extras'] ?? []);
         if ($tipo === 'extra' && !$lista) $lista = [$frag];
         foreach ($lista as $x) {
+            if (is_array($x) && isset($x['c'])) $x['c'] = fa_c_alias_legacy((string)$x['c']);
             if (!is_array($x) || ($x['e'] ?? '') !== $e || !fa_c_ok((string)($x['c'] ?? '')) || fa_extra($e, (string)$x['c'])) continue;
             $ex['carpetas'][] = $x;
         }
@@ -2142,14 +2396,16 @@ function fa_resumen_empresa(array $emp): array {
     $out = ['slug' => $e, 'nombre' => $emp['nombre'], 'secciones' => [], 'antecedentes' => [], 'anios' => [],
             'archivos' => 0, 'rojos' => 0, 'verdes' => 0, 'grises' => 0, 'tramites' => 0,
             'semaforo' => ['luz' => 'rojo', 'listos' => 0, 'total' => 0, 'pct' => 0, 'texto' => 'Sin elementos']];
+    $naE = fa_no_aplica_empresa($emp);
     foreach (fa_secciones() as $k => $s) {
         [$n] = fa_conteo_rec($base . '/' . $k);
-        $out['secciones'][] = ['c' => $k, 'nombre' => $s['nombre'], 'n' => $n];
+        $out['secciones'][] = ['c' => $k, 'nombre' => $s['nombre'], 'n' => $n, 'na' => $naE[$k] ?? null,
+                               'opcional' => in_array($k, fa_secciones_opcionales(), true), 'activa' => fa_seccion_activa($emp, $k)];
         $out['archivos'] += $n;
     }
     foreach (fa_antecedentes_subs($emp) as $k => $nom) {
         [$n] = fa_conteo_rec($base . '/1-antecedentes/' . $k);
-        $out['antecedentes'][] = ['c' => '1-antecedentes/' . $k, 'nombre' => $nom, 'n' => $n];
+        $out['antecedentes'][] = ['c' => '1-antecedentes/' . $k, 'nombre' => $nom, 'n' => $n, 'na' => $naE['1-antecedentes/' . $k] ?? null];
     }
     foreach (fa_anios_empresa($emp) as $a) {
         $ra = ['anio' => $a, 'tramites' => []];
@@ -2169,48 +2425,26 @@ function fa_resumen_empresa(array $emp): array {
 
 /*
  * Semáforo de la empresa:
- *  - cuenta carpetas fijas esperadas (antecedentes, PTU, RIT, minutas, otros) + requisitos de trámites
+ *  - cuenta carpetas esperadas (antecedentes activos, PTU, RIT, minutas) + requisitos de trámites
+ *  - lo marcado «No aplica» (por el admin) no cuenta: ni en lo listo ni en el total
  *  - verde sólo con el 100%; amarillo si hay más de la mitad; rojo si hay la mitad o menos
  */
 function fa_semaforo_empresa(array $emp, ?array $resumen = null): array {
     $e = $emp['slug'];
     $base = fa_dir_empresa($e);
-    $r = $resumen;
+    $naE = fa_no_aplica_empresa($emp);
     $listos = 0;
     $total = 0;
-
-    foreach (fa_antecedentes_subs($emp) as $k => $_nom) {
+    foreach (fa_pendientes_carpetas($emp) as $it) {
+        if (isset($naE[$it['c']])) continue;
         $total++;
-        if ($r) {
-            foreach ($r['antecedentes'] as $a) if ($a['c'] === '1-antecedentes/' . $k) { if ($a['n']) $listos++; continue 2; }
-        }
-        [$n] = fa_conteo_rec($base . '/1-antecedentes/' . $k);
+        [$n] = fa_conteo_rec($base . '/' . $it['c']);
         if ($n) $listos++;
     }
-
-    foreach (fa_secciones() as $k => $s) {
-        if ($k === '1-antecedentes' || $k === '2-contratos') continue;
-        if (!empty($s['subs'])) {
-            foreach ($s['subs'] as $sk => $_nom) {
-                $total++;
-                [$n] = fa_conteo_rec($base . '/' . $k . '/' . $sk);
-                if ($n) $listos++;
-            }
-        } else {
-            $total++;
-            if ($r) {
-                foreach ($r['secciones'] as $sec) if ($sec['c'] === $k) { if ($sec['n']) $listos++; continue 2; }
-            }
-            [$n] = fa_conteo_rec($base . '/' . $k);
-            if ($n) $listos++;
-        }
-    }
-
-    if ($r) {
-        foreach ($r['anios'] as $ra) {
+    if ($resumen) {
+        foreach ($resumen['anios'] as $ra) {
             foreach ($ra['tramites'] as $tr) {
-                $apl = (int)$tr['verde'] + (int)$tr['rojo'];
-                $total += $apl;
+                $total += (int)$tr['verde'] + (int)$tr['rojo'];
                 $listos += (int)$tr['verde'];
             }
         }
@@ -2239,6 +2473,58 @@ function fa_semaforo_empresa(array $emp, ?array $resumen = null): array {
         $texto = ($listos === 0 ? 'Sin avance' : 'Menos de la mitad') . ' · ' . $listos . '/' . $total;
     }
     return ['luz' => $luz, 'listos' => $listos, 'total' => $total, 'pct' => (int)round($pct * 100), 'texto' => $texto];
+}
+
+/* Carpetas que cuentan en «Pendientes» (además de los requisitos de los trámites). */
+function fa_pendientes_carpetas(array $emp): array {
+    $out = [];
+    foreach (fa_antecedentes_subs($emp) as $k => $nom) $out[] = ['c' => '1-antecedentes/' . $k, 'nombre' => $nom, 'grupo' => 'antecedentes'];
+    foreach (fa_secciones() as $k => $s) {
+        if ($k === '1-antecedentes' || $k === '2-contratos') continue;
+        $out[] = ['c' => $k, 'nombre' => $s['corto'], 'grupo' => 'general'];
+    }
+    return $out;
+}
+
+/* «No aplica» de carpetas de la empresa: [c => [por, nombre, fecha]]. */
+function fa_no_aplica_empresa(array $emp): array {
+    return is_array($emp['no_aplica'] ?? null) ? $emp['no_aplica'] : [];
+}
+
+/* Secciones que cada empresa activa o desactiva («Aplica» / «No aplica»): PTU y RIT. Las empresas van cambiando. */
+function fa_secciones_opcionales(): array {
+    return ['3-ptu', '4-rit'];
+}
+
+/* false sólo si es PTU o RIT y está en «No aplica»: entonces se oculta y no cuenta. Nunca se borra su contenido. */
+function fa_seccion_activa(?array $emp, string $k): bool {
+    if (!$emp || !in_array($k, fa_secciones_opcionales(), true)) return true;
+    return !isset(fa_no_aplica_empresa($emp)[$k]);
+}
+
+/* Marca o quita «No aplica» en una carpeta de Pendientes. Sólo el administrador.
+ * En PTU / RIT además oculta la sección (al reactivarla se crea si falta y reaparece igual). */
+function fa_pendiente_na(string $e, string $c, bool $na): array {
+    $id = fa_identidad();
+    if (empty($id['admin'])) throw new RuntimeException('Sólo el administrador marca o quita «No aplica».');
+    $c = trim($c, '/');
+    return fa_con_candado(function () use ($e, $c, $na, $id) {
+        return fa_editar_empresa($e, function (array &$emp) use ($c, $na, $id) {
+            $valido = false;
+            foreach (fa_pendientes_carpetas($emp) as $it) if ($it['c'] === $c) $valido = true;
+            $cur = is_array($emp['no_aplica'] ?? null) ? $emp['no_aplica'] : [];
+            if ($na) {
+                if (!$valido) throw new InvalidArgumentException('Esa carpeta no cuenta en Pendientes.');
+                $cur[$c] = ['por' => $id['correo'], 'nombre' => $id['nombre'], 'fecha' => fa_ahora()->format('Y-m-d H:i:s')];
+            } else {
+                if (!isset($cur[$c])) throw new InvalidArgumentException('Esa carpeta no estaba marcada como «No aplica».');
+                unset($cur[$c]);
+            }
+            $emp['no_aplica'] = $cur;
+            if (!$na && in_array($c, fa_secciones_opcionales(), true)) fa_mkdir(fa_dir_empresa((string)$emp['slug']) . '/' . $c);
+            return $emp;
+        });
+    });
 }
 
 /* ---------- Vaciar / borrar definitivo (sólo lo que ya está en la papelera) (v1) ---------- */
