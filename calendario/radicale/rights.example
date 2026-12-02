@@ -1,0 +1,40 @@
+# Ejemplo de permisos Radicale 3. En producción este archivo lo genera
+# /usr/local/sbin/fasim-caldav-ctl a partir de /etc/fasim-caldav/usuarios.json
+# (ese JSON no se versiona). No copiar la lista real de usuarios al git.
+
+# Descubrimiento de la raíz
+[root]
+user: .+
+collection:
+permissions: R
+
+# Cuenta de servicio del panel
+[servicio]
+user: fasim-panel
+collection: .*
+permissions: RrWw
+
+[shared-list]
+user: .+
+collection: shared
+permissions: R
+
+[cal-federacion-edit]
+user: ^(ejemplo|prueba)$
+collection: shared/federacion(/.*)?
+permissions: RrWw
+
+[cal-federacion-home-edit]
+user: ^(ejemplo|prueba)$
+collection: {user}/federacion(/.*)?
+permissions: RrWw
+
+[cal-federacion-view]
+user: ^(ejemplo|prueba|demo)$
+collection: shared/federacion(/.*)?
+permissions: Rr
+
+[cal-federacion-home-view]
+user: ^(ejemplo|prueba|demo)$
+collection: {user}/federacion(/.*)?
+permissions: Rr

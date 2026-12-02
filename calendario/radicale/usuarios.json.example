@@ -1,0 +1,8 @@
+{
+  "calendarios": [
+    {"id": "federacion", "path": "shared/federacion", "nombre": "Federación FASIM", "color": "#E11E2E"}
+  ],
+  "usuarios": [
+    {"user": "ejemplo", "nombre": "Nombre Ejemplo", "permisos": {"federacion": "edit"}}
+  ]
+}

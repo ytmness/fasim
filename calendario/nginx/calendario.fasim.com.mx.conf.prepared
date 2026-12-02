@@ -1,0 +1,25 @@
+# SITIO PREPARADO — NO habilitar todavía.
+# No hay certificado ni DNS para calendario.fasim.com.mx.
+# No se toca el DNS de fasim.com.mx hasta que el sitio nuevo esté listo.
+#
+# Cuando se quiera usar este subdominio (CalDAV en la raíz, más cómodo):
+#  1) Agregar registro:  calendario.fasim.com.mx.  A  144.202.72.150
+#  2) Esperar a que resuelva.
+#  3) certbot --nginx -d calendario.fasim.com.mx
+#  4) Sustituir este archivo por un server 443 con el certificado
+#     y proxy_pass a 127.0.0.1:5232 (sin prefijo /caldav),
+#     luego: ln -s /etc/nginx/sites-available/calendario.fasim.com.mx /etc/nginx/sites-enabled/
+#     nginx -t && systemctl reload nginx
+#  5) Actualizar las URLs en /etc/fasim-caldav/config-panel.json
+#     y volver a descargar los perfiles .mobileconfig.
+#
+# Mientras tanto el calendario funciona en:
+#   https://fasim.com.mx/caldav/
+
+server {
+    listen 127.0.0.1:8088;
+    server_name calendario.fasim.com.mx;
+    # Puerto interno de prueba, no publicado. No habilitar en sites-enabled.
+    return 200 "Reservado para calendario.fasim.com.mx (aún sin DNS).\n";
+    add_header Content-Type text/plain;
+}

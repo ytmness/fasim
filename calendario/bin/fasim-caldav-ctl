@@ -1,0 +1,941 @@
+#!/bin/bash
+# Gestión de usuarios, permisos y perfiles del calendario FASIM.
+# Corre como root. No escribe contraseñas en syslog ni en archivos world-readable.
+# Uso: fasim-caldav-ctl <comando> ...
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/sbin:/usr/bin:/bin
+ETC=/etc/fasim-caldav
+HT=$ETC/users.htpasswd
+META=$ETC/usuarios.json
+RIGHTS=$ETC/rights
+SECRETS=$ETC/secrets
+ONCE=$ETC/once
+ACCESOS=$ETC/accesos
+PANEL_SECRET=$ETC/panel.secret
+COLROOT=/var/lib/radicale/collections/collection-root
+TZN=America/Monterrey
+
+umask 077
+
+log() { printf '%s\n' "$*"; }
+err() { printf '%s\n' "$*" >&2; exit 1; }
+
+need_root() { [ "$(id -u)" = 0 ] || err "correr como root"; }
+
+valid_user() {
+  local u="$1"
+  [[ "$u" =~ ^[a-z][a-z0-9._-]{1,31}$ ]] || err "usuario inválido: use 2-32 caracteres, empiece con letra, solo minúsculas, números, punto, guion o guion bajo"
+  [ "$u" != "shared" ] && [ "$u" != "fasim-panel" ] && [ "$u" != "root" ] && [ "$u" != "radicale" ] || err "ese nombre de usuario está reservado"
+}
+
+valid_cal() {
+  local c="$1"
+  [[ "$c" =~ ^[a-z][a-z0-9-]{1,31}$ ]] || err "id de calendario inválido"
+  [ "$c" != "shared" ] || err "id reservado"
+}
+
+python_json() {
+  python3 - "$@"
+}
+
+meta_init() {
+  if [ ! -f "$META" ]; then
+    python3 - "$META" <<'PY'
+import json, sys, os
+from datetime import datetime
+import time as _time
+try:
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo("America/Monterrey")).strftime("%Y-%m-%d %H:%M:%S")
+except Exception:
+    os.environ["TZ"] = "America/Monterrey"
+    _time.tzset()
+    now = _time.strftime("%Y-%m-%d %H:%M:%S")
+meta = {
+    "calendarios": [
+        {
+            "id": "federacion",
+            "nombre": "Federación FASIM",
+            "path": "shared/federacion",
+            "color": "#E11E2E",
+            "descripcion": "Calendario general de la Federación"
+        }
+    ],
+    "usuarios": []
+}
+path = sys.argv[1]
+os.makedirs(os.path.dirname(path), exist_ok=True)
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(meta, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+PY
+    chmod 640 "$META"
+    chown root:www-data "$META"
+  fi
+}
+
+write_rights() {
+  python3 - "$META" "$RIGHTS" <<'PY'
+import json, sys, os, re
+meta = json.load(open(sys.argv[1], encoding="utf-8"))
+out = sys.argv[2]
+cals = meta.get("calendarios") or []
+users = meta.get("usuarios") or []
+
+def safe_re(s):
+    return re.escape(s)
+
+lines = []
+lines.append("# Generado por fasim-caldav-ctl. No editar a mano.")
+lines.append("# Permisos Radicale 3: R/W colecciones normales, r/w calendarios. Edición: RrWw. Solo ver: Rr.")
+lines.append("")
+lines.append("# Descubrimiento de la raíz")
+lines.append("[root]")
+lines.append("user: .+")
+lines.append("collection:")
+lines.append("permissions: R")
+lines.append("")
+lines.append("# Cuenta de servicio del panel y dueño de la carpeta compartida")
+lines.append("[servicio]")
+lines.append("user: fasim-panel")
+lines.append("collection: .*")
+lines.append("permissions: RrWw")
+lines.append("")
+lines.append("[shared-list]")
+lines.append("user: .+")
+lines.append("collection: shared")
+lines.append("permissions: R")
+lines.append("")
+
+# Per-calendar rights MUST come before [propio]. Apple/iOS only lists calendars
+# under the user calendar-home ({user}/), so we also expose shared/{id} as {user}/{id}.
+# If [propio] matched first, a viewer would get write on the shared calendar.
+for cal in cals:
+    cid = cal["id"]
+    path = cal["path"]  # e.g. shared/federacion
+    editors = [u["user"] for u in users if (u.get("calendarios") or {}).get(cid) == "edit"]
+    viewers = [u["user"] for u in users if (u.get("calendarios") or {}).get(cid) in ("edit", "view")]
+    if editors:
+        pat = "|".join(safe_re(x) for x in editors)
+        lines.append("[cal-%s-edit]" % cid)
+        lines.append("user: ^(%s)$" % pat)
+        lines.append("collection: %s(/.*)?" % safe_re(path))
+        lines.append("permissions: RrWw")
+        lines.append("")
+        lines.append("[cal-%s-home-edit]" % cid)
+        lines.append("user: ^(%s)$" % pat)
+        lines.append("collection: {user}/%s(/.*)?" % safe_re(cid))
+        lines.append("permissions: RrWw")
+        lines.append("")
+    if viewers:
+        pat = "|".join(safe_re(x) for x in viewers)
+        lines.append("[cal-%s-view]" % cid)
+        lines.append("user: ^(%s)$" % pat)
+        lines.append("collection: %s(/.*)?" % safe_re(path))
+        lines.append("permissions: Rr")
+        lines.append("")
+        lines.append("[cal-%s-home-view]" % cid)
+        lines.append("user: ^(%s)$" % pat)
+        lines.append("collection: {user}/%s(/.*)?" % safe_re(cid))
+        lines.append("permissions: Rr")
+        lines.append("")
+
+lines.append("# Cada persona puede tener calendarios personales bajo su usuario")
+lines.append("[propio]")
+lines.append("user: .+")
+lines.append("collection: {user}(/.*)?")
+lines.append("permissions: RrWw")
+lines.append("")
+
+text = "\n".join(lines) + "\n"
+tmp = out + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    f.write(text)
+os.chmod(tmp, 0o640)
+os.replace(tmp, out)
+# group radicale so the service can read it
+import grp, pwd
+try:
+    gid = grp.getgrnam("radicale").gr_gid
+    os.chown(out, 0, gid)
+except KeyError:
+    pass
+PY
+}
+
+# Expone cada calendario compartido dentro del calendar-home del usuario
+# (enlace a shared/<id>), que es lo que iOS lista al descubrir la cuenta.
+ensure_shared_links() {
+  python3 - "$META" "$COLROOT" <<'ENDPY'
+import json, os, sys, grp, pwd
+meta = json.load(open(sys.argv[1], encoding="utf-8"))
+root = sys.argv[2]
+try:
+    uid = pwd.getpwnam("radicale").pw_uid
+    gid = grp.getgrnam("radicale").gr_gid
+except KeyError:
+    uid = gid = -1
+cals = [c for c in (meta.get("calendarios") or []) if (c.get("id") and str(c.get("path") or "").startswith("shared/"))]
+users = [u.get("user") for u in (meta.get("usuarios") or []) if u.get("user")]
+os.makedirs(root, exist_ok=True)
+made = 0
+for user in users:
+    if user in ("shared", "fasim-panel", "root", "radicale"):
+        continue
+    home = os.path.join(root, user)
+    os.makedirs(home, exist_ok=True)
+    if uid >= 0:
+        try:
+            os.chown(home, uid, gid)
+        except PermissionError:
+            pass
+    for cal in cals:
+        cid = cal["id"]
+        target = os.path.join(root, "shared", cid)
+        if not os.path.isdir(target):
+            continue
+        link = os.path.join(home, cid)
+        rel = os.path.relpath(target, home)
+        if os.path.islink(link):
+            cur = os.readlink(link)
+            if cur != rel:
+                os.remove(link)
+                os.symlink(rel, link)
+                if uid >= 0:
+                    try:
+                        os.lchown(link, uid, gid)
+                    except Exception:
+                        pass
+                made += 1
+            continue
+        if os.path.exists(link):
+            # No pisar una colección real del usuario
+            continue
+        os.symlink(rel, link)
+        if uid >= 0:
+            try:
+                os.lchown(link, uid, gid)
+            except Exception:
+                pass
+        made += 1
+print("OK links=%d users=%d cals=%d" % (made, len(users), len(cals)))
+ENDPY
+}
+
+
+gen_password() {
+  python3 - <<'ENDPY'
+import secrets
+# Tres palabras fáciles de teclear + dos dígitos. Sin 0, O, 1, l, I.
+words = (
+    "nube trigo mesa cielo playa campo duna faro gato hoja jugo nido pino rosa "
+    "sapo taza uva vino yuca carta casa cubo dado fresa fuego grano isla joven "
+    "monte norte perro queso radio rueda sobre techo tigre tierra vuelo viento "
+    "bosque piedra puerta pueblo frente fuerte gente golpe madre padre mundo "
+    "nieve novio tarde teatro tomate verdad viaje zapato mango ruta noche "
+    "barco brazo cine copa dieta fruta gusto hada hielo jaula manta mapa miel "
+    "muro pasta peso piano pieza pulso rama raton reloj ropa silla sucio tapiz "
+    "tuna vaca vela vista vocal yoga cobre perla selva valle cerro playon "
+    "fuente puente ramo salsa suceso tapete tesoro verano verano2".split()
+)
+# quitar cualquier token raro y los que traen dígitos o letras ambiguas solas
+clean = []
+for w in words:
+    w = w.lower()
+    if w == "verano2":
+        continue
+    if 4 <= len(w) <= 7 and w.isalpha() and w not in clean:
+        clean.append(w)
+digits = "23456789"
+a, b, c = secrets.choice(clean), secrets.choice(clean), secrets.choice(clean)
+while b == a:
+    b = secrets.choice(clean)
+while c == a or c == b:
+    c = secrets.choice(clean)
+num = "".join(secrets.choice(digits) for _ in range(2))
+print("%s-%s-%s-%s" % (a, b, c, num), end="")
+ENDPY
+}
+
+save_secret() {
+  local user="$1" pass="$2"
+  mkdir -p "$SECRETS" "$ONCE"
+  chmod 700 "$SECRETS" "$ONCE"
+  printf '%s' "$pass" > "$SECRETS/$user"
+  chmod 600 "$SECRETS/$user"
+  # Copia de un solo uso para que el panel la muestre una vez (sudo ctl once USER)
+  printf '%s' "$pass" > "$ONCE/$user"
+  chmod 600 "$ONCE/$user"
+}
+
+ht_set() {
+  local user="$1" pass="$2"
+  touch "$HT"
+  # -i lee la contraseña de stdin (no aparece en la línea de comandos)
+  printf '%s' "$pass" | htpasswd -B -i -c "$HT.tmp_one" "$user" >/dev/null
+  # Mezclar con el archivo existente
+  python3 - "$HT" "$user" "$HT.tmp_one" <<'PY'
+import sys, os
+ht, user, one = sys.argv[1:4]
+line = open(one, encoding="utf-8").read().strip()
+# apache htpasswd -c wrote a single line
+lines = []
+if os.path.exists(ht) and os.path.getsize(ht) > 0:
+    for ln in open(ht, encoding="utf-8"):
+        ln = ln.rstrip("\n")
+        if not ln or ln.startswith(user + ":"):
+            continue
+        lines.append(ln)
+lines.append(line)
+tmp = ht + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    f.write("\n".join(lines) + "\n")
+os.chmod(tmp, 0o640)
+os.replace(tmp, ht)
+os.remove(one)
+PY
+  if getent group radicale >/dev/null; then
+    chown root:radicale "$HT"
+  fi
+  chmod 640 "$HT"
+}
+
+ht_del() {
+  local user="$1"
+  [ -f "$HT" ] || return 0
+  htpasswd -D "$HT" "$user" >/dev/null 2>&1 || true
+}
+
+# Enlaces de acceso Android: no vencen; se pueden abrir varias veces; se revocan o se regeneran.
+fasim_cal_revoke_acceso_user() {
+  local user="$1"
+  local d="$ACCESOS"
+  [ -d "$d" ] || return 0
+  python3 - "$d" "$user" <<'ENDPY'
+import os, sys
+d, user = sys.argv[1:3]
+if not os.path.isdir(d):
+    sys.exit(0)
+for fn in os.listdir(d):
+    path = os.path.join(d, fn)
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except Exception:
+        continue
+    if lines and lines[0].strip() == user:
+        try:
+            os.remove(path)
+        except Exception:
+            pass
+ENDPY
+}
+
+
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+  init-meta)
+    need_root
+    mkdir -p "$ETC" "$SECRETS" "$ONCE"
+    chmod 750 "$ETC"
+    meta_init
+    write_rights
+    # 751: www-data lista, radicale puede atravesar. Los secretos van en archivos 640/600.
+    chown root:www-data "$ETC"
+    chmod 751 "$ETC"
+    chown root:www-data "$META"
+    chmod 640 "$META"
+    log "OK meta"
+    ;;
+
+  rebuild-rights)
+    need_root
+    meta_init
+    write_rights
+    ensure_shared_links
+    log "OK rights"
+    ;;
+
+  once)
+    need_root
+    u="${1:-}"; valid_user "$u"
+    f="$ONCE/$u"
+    [ -f "$f" ] || err "no hay contraseña pendiente para ese usuario (ya se leyó o no se ha generado)"
+    cat "$f"
+    rm -f "$f"
+    ;;
+
+  add-user)
+    need_root
+    u="${1:-}"; valid_user "$u"
+    nombre="${2:-$u}"
+    # permiso global inicial sobre federacion: edit|view
+    perm="${3:-edit}"
+    [ "$perm" = "edit" ] || [ "$perm" = "view" ] || err "permiso debe ser edit o view"
+    meta_init
+    python3 - "$META" "$u" "$nombre" "$perm" <<'PY'
+import json, sys, os, time
+path, user, nombre, perm = sys.argv[1:5]
+meta = json.load(open(path, encoding="utf-8"))
+users = meta.setdefault("usuarios", [])
+if any(x.get("user")==user for x in users):
+    sys.stderr.write("ya existe el usuario\n")
+    sys.exit(2)
+os.environ["TZ"] = "America/Monterrey"
+try:
+    time.tzset()
+except Exception:
+    pass
+cals = {c["id"]: ("edit" if c["id"]=="federacion" and perm=="edit" else ("view" if c["id"]=="federacion" else "view")) for c in meta.get("calendarios") or []}
+# Solo federacion toma el permiso indicado; otros calendarios por defecto view
+for c in meta.get("calendarios") or []:
+    cals[c["id"]] = perm if c["id"]=="federacion" else "view"
+users.append({
+    "user": user,
+    "nombre": nombre,
+    "calendarios": cals,
+    "creado": time.strftime("%Y-%m-%d %H:%M:%S"),
+})
+tmp = path + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(meta, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+os.chmod(tmp, 0o640)
+os.replace(tmp, path)
+PY
+    chown root:www-data "$META"
+    pass=$(gen_password)
+    save_secret "$u" "$pass"
+    ht_set "$u" "$pass"
+    write_rights
+    ensure_shared_links
+    log "OK user=$u"
+    ;;
+
+  reset)
+    need_root
+    u="${1:-}"; valid_user "$u"
+    python3 - "$META" "$u" <<'PY'
+import json, sys
+meta = json.load(open(sys.argv[1], encoding="utf-8"))
+if not any(x.get("user")==sys.argv[2] for x in meta.get("usuarios") or []):
+    sys.stderr.write("usuario no encontrado\n")
+    sys.exit(2)
+PY
+    pass=$(gen_password)
+    save_secret "$u" "$pass"
+    ht_set "$u" "$pass"
+    log "OK reset=$u"
+    ;;
+
+  set-perm)
+    need_root
+    u="${1:-}"; valid_user "$u"
+    cal="${2:-}"; valid_cal "$cal"
+    perm="${3:-}"; [ "$perm" = "edit" ] || [ "$perm" = "view" ] || [ "$perm" = "none" ] || err "permiso: edit, view o none"
+    python3 - "$META" "$u" "$cal" "$perm" <<'PY'
+import json, sys, os
+path, user, cal, perm = sys.argv[1:5]
+meta = json.load(open(path, encoding="utf-8"))
+cids = {c["id"] for c in meta.get("calendarios") or []}
+if cal not in cids:
+    sys.stderr.write("calendario no encontrado\n")
+    sys.exit(2)
+found = False
+for x in meta.get("usuarios") or []:
+    if x.get("user")==user:
+        found = True
+        cals = x.setdefault("calendarios", {})
+        if perm == "none":
+            cals.pop(cal, None)
+        else:
+            cals[cal] = perm
+        break
+if not found:
+    sys.stderr.write("usuario no encontrado\n")
+    sys.exit(2)
+tmp = path + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(meta, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+os.chmod(tmp, 0o640)
+os.replace(tmp, path)
+PY
+    chown root:www-data "$META"
+    write_rights
+    ensure_shared_links
+    log "OK perm $u $cal $perm"
+    ;;
+
+  del-user)
+    need_root
+    u="${1:-}"; valid_user "$u"
+    python3 - "$META" "$u" <<'PY'
+import json, sys, os
+path, user = sys.argv[1:3]
+meta = json.load(open(path, encoding="utf-8"))
+before = len(meta.get("usuarios") or [])
+meta["usuarios"] = [x for x in meta.get("usuarios") or [] if x.get("user")!=user]
+if len(meta["usuarios"])==before:
+    sys.stderr.write("usuario no encontrado\n")
+    sys.exit(2)
+tmp = path + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(meta, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+os.chmod(tmp, 0o640)
+os.replace(tmp, path)
+PY
+    chown root:www-data "$META"
+    ht_del "$u"
+    rm -f "$SECRETS/$u" "$ONCE/$u"
+    fasim_cal_revoke_acceso_user "$u" || true
+    # Quitar solo los enlaces a calendarios compartidos; no borramos calendarios personales
+    python3 - "$COLROOT" "$u" "$META" <<'ENDPY'
+import json, os, sys
+root, user, meta_path = sys.argv[1:4]
+home = os.path.join(root, user)
+if not os.path.isdir(home):
+    sys.exit(0)
+cids = [c["id"] for c in (json.load(open(meta_path, encoding="utf-8")).get("calendarios") or []) if c.get("id")]
+# también federacion por si el meta ya no lo lista para ese user
+for name in set(cids) | {"federacion"}:
+    path = os.path.join(home, name)
+    if os.path.islink(path):
+        os.remove(path)
+ENDPY
+    write_rights
+    ensure_shared_links
+    log "OK deleted=$u"
+    ;;
+
+  add-cal)
+    need_root
+    cid="${1:-}"; valid_cal "$cid"
+    nombre="${2:-$cid}"
+    color="${3:-#595A5A}"
+    python3 - "$META" "$cid" "$nombre" "$color" <<'PY'
+import json, sys, os
+path, cid, nombre, color = sys.argv[1:5]
+meta = json.load(open(path, encoding="utf-8"))
+if any(c.get("id")==cid for c in meta.get("calendarios") or []):
+    sys.stderr.write("ya existe el calendario\n")
+    sys.exit(2)
+meta.setdefault("calendarios", []).append({
+    "id": cid,
+    "nombre": nombre,
+    "path": "shared/" + cid,
+    "color": color,
+    "descripcion": "Calendario por área"
+})
+# Por defecto, quienes ya existen lo ven (view); no editan hasta que se les dé permiso
+for u in meta.get("usuarios") or []:
+    u.setdefault("calendarios", {}).setdefault(cid, "view")
+tmp = path + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(meta, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+os.chmod(tmp, 0o640)
+os.replace(tmp, path)
+PY
+    chown root:www-data "$META"
+    write_rights
+    ensure_shared_links
+    log "OK cal=$cid"
+    ;;
+
+  mobileconfig)
+    need_root
+    u="${1:-}"; valid_user "$u"
+    [ -f "$SECRETS/$u" ] || err "no hay contraseña guardada para ese usuario; use reset"
+    python3 - "$ETC" "$u" <<'ENDPY'
+import json, os, sys, uuid, plistlib
+etc, user = sys.argv[1:3]
+meta = json.load(open(os.path.join(etc, "usuarios.json"), encoding="utf-8"))
+nombre = user
+for x in meta.get("usuarios") or []:
+    if x.get("user") == user:
+        nombre = x.get("nombre") or user
+        break
+pw = open(os.path.join(etc, "secrets", user), "r", encoding="utf-8").read().rstrip("\r\n")
+host = "fasim.com.mx"
+principal = "https://fasim.com.mx/caldav/%s/" % user
+ns = uuid.UUID("8b1538e0-5a51-4f11-9c0a-00fa51000001")
+uid_acc = str(uuid.uuid5(ns, "caldav-acc-" + user)).upper()
+uid_prof = str(uuid.uuid5(ns, "caldav-prof-" + user)).upper()
+# Perfil mínimo com.apple.caldav.account: claves requeridas y tipos exactos.
+# Generado con plistlib (UTF-8, DOCTYPE de Apple, sin BOM).
+account = {
+    "CalDAVAccountDescription": "FASIM",
+    "CalDAVHostName": host,
+    "CalDAVPassword": pw,
+    "CalDAVPort": 443,
+    "CalDAVPrincipalURL": principal,
+    "CalDAVUseSSL": True,
+    "CalDAVUsername": user,
+    "PayloadDisplayName": "Calendario FASIM",
+    "PayloadIdentifier": "mx.com.fasim.caldav.account." + user,
+    "PayloadType": "com.apple.caldav.account",
+    "PayloadUUID": uid_acc,
+    "PayloadVersion": 1,
+}
+profile = {
+    "PayloadContent": [account],
+    "PayloadDisplayName": "Calendario FASIM",
+    "PayloadIdentifier": "mx.com.fasim.caldav.profile." + user,
+    "PayloadOrganization": "FASIM",
+    "PayloadType": "Configuration",
+    "PayloadUUID": uid_prof,
+    "PayloadVersion": 1,
+}
+xml = plistlib.dumps(profile, fmt=plistlib.FMT_XML, sort_keys=False)
+if xml.startswith(b"\xef\xbb\xbf"):
+    xml = xml[3:]
+# Solo LF; sin caracteres de control
+xml = xml.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+sys.stdout.buffer.write(xml)
+ENDPY
+    ;;
+
+  make-download)
+    need_root
+    u="${1:-}"; valid_user "$u"
+    [ -f "$SECRETS/$u" ] || err "no hay contraseña guardada para ese usuario; use reset"
+    python3 - "$META" "$u" <<'PY'
+import json, sys
+meta = json.load(open(sys.argv[1], encoding="utf-8"))
+if not any(x.get("user")==sys.argv[2] for x in meta.get("usuarios") or []):
+    sys.stderr.write("usuario no encontrado\n")
+    sys.exit(2)
+PY
+    DL="$ETC/downloads"
+    mkdir -p "$DL"
+    chmod 700 "$DL"
+    python3 - "$DL" "$u" <<'PY'
+import os, sys, time, secrets
+d, user = sys.argv[1:3]
+now = time.time()
+for fn in os.listdir(d):
+    path = os.path.join(d, fn)
+    try:
+        exp = int(open(path, encoding="utf-8").read().splitlines()[1])
+        if exp < now:
+            os.remove(path)
+    except Exception:
+        try:
+            os.remove(path)
+        except Exception:
+            pass
+token = secrets.token_hex(20)
+exp = int(now + 15 * 60)
+path = os.path.join(d, token)
+fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+os.write(fd, ("%s\n%d\n" % (user, exp)).encode())
+os.close(fd)
+sys.stdout.write("OK token=%s exp=%d\n" % (token, exp))
+PY
+    ;;
+
+  emit-download)
+    need_root
+    tok="${1:-}"
+    [[ "$tok" =~ ^[a-f0-9]{32,64}$ ]] || err "enlace no válido o vencido"
+    python3 - "$ETC/downloads" "$tok" /usr/local/sbin/fasim-caldav-ctl <<'ENDPY'
+import os, sys, time, subprocess, re
+d, tok, ctl = sys.argv[1:4]
+path = os.path.join(d, tok)
+if not os.path.isfile(path):
+    sys.stderr.write("enlace no válido o vencido\n")
+    sys.exit(3)
+lines = open(path, encoding="utf-8").read().splitlines()
+user = (lines[0] if lines else "").strip()
+exp = int(lines[1]) if len(lines) > 1 else 0
+# No consumir el enlace en GET ni en HEAD: Safari (y el instalador de iOS)
+# pueden pedirlo más de una vez. Solo se invalida al vencer (15 min).
+if exp < time.time():
+    try:
+        os.remove(path)
+    except Exception:
+        pass
+    sys.stderr.write("enlace vencido\n")
+    sys.exit(3)
+if not re.match(r"^[a-z][a-z0-9._-]{1,31}$", user or ""):
+    sys.stderr.write("enlace no válido o vencido\n")
+    sys.exit(3)
+r = subprocess.run([ctl, "mobileconfig", user], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+if r.returncode != 0:
+    sys.stderr.write("no se pudo generar el perfil\n")
+    sys.exit(1)
+sys.stdout.buffer.write(r.stdout)
+ENDPY
+    ;;
+
+  stat-download)
+    need_root
+    tok="${1:-}"
+    [[ "$tok" =~ ^[a-f0-9]{32,64}$ ]] || err "enlace no válido o vencido"
+    python3 - "$ETC/downloads" "$tok" <<'PY'
+import os, sys, time
+d, tok = sys.argv[1:3]
+path = os.path.join(d, tok)
+if not os.path.isfile(path):
+    sys.stderr.write("enlace no válido o vencido\n")
+    sys.exit(3)
+lines = open(path, encoding="utf-8").read().splitlines()
+exp = int(lines[1]) if len(lines) > 1 else 0
+if exp < time.time():
+    try:
+        os.remove(path)
+    except Exception:
+        pass
+    sys.stderr.write("enlace vencido\n")
+    sys.exit(3)
+sys.stdout.write("OK valid=1\n")
+PY
+    ;;
+
+  make-acceso)
+    need_root
+    u="${1:-}"; valid_user "$u"
+    [ -f "$SECRETS/$u" ] || err "no hay contraseña guardada para ese usuario; use reset"
+    python3 - "$META" "$u" <<'ENDPY'
+import json, sys
+meta = json.load(open(sys.argv[1], encoding="utf-8"))
+if not any(x.get("user")==sys.argv[2] for x in meta.get("usuarios") or []):
+    sys.stderr.write("usuario no encontrado\n")
+    sys.exit(2)
+ENDPY
+    mkdir -p "$ACCESOS"
+    chmod 700 "$ACCESOS"
+    fasim_cal_revoke_acceso_user "$u"
+    python3 - "$ACCESOS" "$u" <<'ENDPY'
+import os, sys, secrets
+d, user = sys.argv[1:3]
+token = secrets.token_hex(20)
+# exp=0: no vence
+path = os.path.join(d, token)
+tmp = path + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    f.write(user + "\n0\n")
+os.chmod(tmp, 0o600)
+os.replace(tmp, path)
+print("OK token=%s exp=0" % token)
+ENDPY
+    ;;
+
+  stat-acceso)
+    need_root
+    tok="${1:-}"
+    [[ "$tok" =~ ^[a-f0-9]{32,64}$ ]] || err "enlace no válido"
+    python3 - "$ACCESOS" "$tok" "$META" <<'ENDPY'
+import json, os, sys
+d, tok, meta_path = sys.argv[1:4]
+path = os.path.join(d, tok)
+if not os.path.isfile(path):
+    sys.stderr.write("enlace no válido\n")
+    sys.exit(3)
+lines = open(path, encoding="utf-8").read().splitlines()
+user = (lines[0] if lines else "").strip()
+# exp 0 = no vence; si hubiera un exp futuro, se respeta
+exp = int(lines[1]) if len(lines) > 1 and (lines[1] or "").strip().isdigit() else 0
+import time, re
+if exp > 0 and exp < time.time():
+    try:
+        os.remove(path)
+    except Exception:
+        pass
+    sys.stderr.write("enlace vencido\n")
+    sys.exit(3)
+if not re.match(r"^[a-z][a-z0-9._-]{1,31}$", user or ""):
+    sys.stderr.write("enlace no válido\n")
+    sys.exit(3)
+nombre = user
+try:
+    meta = json.load(open(meta_path, encoding="utf-8"))
+    for x in meta.get("usuarios") or []:
+        if x.get("user") == user:
+            nombre = x.get("nombre") or user
+            break
+except Exception:
+    pass
+print("OK valid=1 user=%s" % user)
+# nombre puede tener espacios; va en línea propia
+print("nombre=%s" % nombre)
+ENDPY
+    ;;
+
+  emit-acceso)
+    need_root
+    tok="${1:-}"
+    [[ "$tok" =~ ^[a-f0-9]{32,64}$ ]] || err "enlace no válido"
+    python3 - "$ACCESOS" "$tok" "$META" "$SECRETS" <<'ENDPY'
+import json, os, sys, time, re
+d, tok, meta_path, secrets_dir = sys.argv[1:5]
+path = os.path.join(d, tok)
+if not os.path.isfile(path):
+    sys.stderr.write("enlace no válido\n")
+    sys.exit(3)
+lines = open(path, encoding="utf-8").read().splitlines()
+user = (lines[0] if lines else "").strip()
+exp = int(lines[1]) if len(lines) > 1 and (lines[1] or "").strip().isdigit() else 0
+if exp > 0 and exp < time.time():
+    try:
+        os.remove(path)
+    except Exception:
+        pass
+    sys.stderr.write("enlace vencido\n")
+    sys.exit(3)
+if not re.match(r"^[a-z][a-z0-9._-]{1,31}$", user or ""):
+    sys.stderr.write("enlace no válido\n")
+    sys.exit(3)
+sp = os.path.join(secrets_dir, user)
+if not os.path.isfile(sp):
+    sys.stderr.write("no hay contraseña guardada\n")
+    sys.exit(1)
+pw = open(sp, encoding="utf-8").read().rstrip("\r\n")
+nombre = user
+try:
+    meta = json.load(open(meta_path, encoding="utf-8"))
+    for x in meta.get("usuarios") or []:
+        if x.get("user") == user:
+            nombre = x.get("nombre") or user
+            break
+except Exception:
+    pass
+# stdout lo consume PHP; no va a syslog desde aquí
+print("OK user=%s" % user)
+print("nombre=%s" % nombre)
+print("password=%s" % pw)
+ENDPY
+    ;;
+
+  revoke-acceso)
+    need_root
+    u="${1:-}"; valid_user "$u"
+    fasim_cal_revoke_acceso_user "$u"
+    log "OK revoked=$u"
+    ;;
+
+  list-accesos)
+    need_root
+    python3 - "$ACCESOS" "$META" <<'ENDPY'
+import json, os, sys, time, re
+d, meta_path = sys.argv[1:3]
+meta = json.load(open(meta_path, encoding="utf-8"))
+nombres = {x.get("user"): (x.get("nombre") or x.get("user")) for x in (meta.get("usuarios") or [])}
+items = []
+if os.path.isdir(d):
+    for fn in sorted(os.listdir(d)):
+        if not re.fullmatch(r"[a-f0-9]{32,64}", fn):
+            continue
+        path = os.path.join(d, fn)
+        try:
+            lines = open(path, encoding="utf-8").read().splitlines()
+        except Exception:
+            continue
+        user = (lines[0] if lines else "").strip()
+        exp = int(lines[1]) if len(lines) > 1 and (lines[1] or "").strip().isdigit() else 0
+        if exp > 0 and exp < time.time():
+            try:
+                os.remove(path)
+            except Exception:
+                pass
+            continue
+        if not user:
+            continue
+        items.append({
+            "user": user,
+            "nombre": nombres.get(user, user),
+            "url": "https://fasim.com.mx/calendario-acceso/" + fn,
+        })
+print(json.dumps({"ok": True, "enlaces": items}, ensure_ascii=False))
+print()
+ENDPY
+    ;;
+
+  export-accesos)
+    need_root
+    out="${1:-}"
+    [ -n "$out" ] || err "indique la ruta del CSV"
+    python3 - "$META" "$SECRETS" "$out" <<'ENDPY'
+import csv, json, os, sys
+meta_path, secrets_dir, out = sys.argv[1:4]
+meta = json.load(open(meta_path, encoding="utf-8"))
+skip = {"prueba", "demo"}
+rows = []
+for u in meta.get("usuarios") or []:
+    user = u.get("user") or ""
+    if user in skip:
+        continue
+    sp = os.path.join(secrets_dir, user)
+    if not os.path.isfile(sp):
+        continue
+    pw = open(sp, encoding="utf-8").read().rstrip("\r\n")
+    rows.append({
+        "nombre": u.get("nombre") or user,
+        "usuario": user,
+        "contraseña": pw,
+    })
+os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+tmp = out + ".tmp"
+with open(tmp, "w", encoding="utf-8-sig", newline="") as f:
+    w = csv.DictWriter(f, fieldnames=["nombre", "usuario", "contraseña"])
+    w.writeheader()
+    w.writerows(rows)
+os.chmod(tmp, 0o600)
+os.replace(tmp, out)
+print("OK file=%s count=%d" % (out, len(rows)))
+ENDPY
+    ;;
+
+  ensure-homes)
+    need_root
+    meta_init
+    write_rights
+    ensure_shared_links
+    log "OK homes"
+    ;;
+
+  list)
+    need_root
+    # sin contraseñas
+    python3 - "$META" <<'PY'
+import json, sys
+meta = json.load(open(sys.argv[1], encoding="utf-8"))
+json.dump({"calendarios": meta.get("calendarios") or [], "usuarios": [
+    {k:v for k,v in u.items() if k!="password"} for u in (meta.get("usuarios") or [])
+]}, sys.stdout, ensure_ascii=False, indent=2)
+print()
+PY
+    ;;
+
+  ""|-h|--help|help)
+    cat <<H
+Uso: fasim-caldav-ctl <comando>
+  init-meta                 crea usuarios.json y rights
+  rebuild-rights            regenera el archivo rights y los enlaces en el home de cada usuario
+  ensure-homes              crea los enlaces {usuario}/{calendario} hacia shared/
+  make-acceso USER          crea un link de acceso Android (no vence; regenera el anterior)
+  stat-acceso TOKEN         comprueba el link Android, sin imprimir la contraseña
+  emit-acceso TOKEN         imprime datos del link Android (incluye contraseña en stdout)
+  revoke-acceso USER        cancela el link de acceso Android de esa persona
+  list-accesos              lista nombre y URL de los links Android (sin contraseñas)
+  export-accesos RUTA       escribe un CSV root-only con nombre, usuario y contraseña
+  add-user USER [NOMBRE] [edit|view]
+  reset USER
+  once USER                 imprime y borra la contraseña de un solo uso
+  set-perm USER CAL edit|view|none
+  del-user USER
+  add-cal ID [NOMBRE] [COLOR]
+  mobileconfig USER         escribe el perfil .mobileconfig en stdout
+  make-download USER        crea un enlace (15 min; se puede descargar varias veces)
+  emit-download TOKEN       imprime el perfil; no consume el enlace (vence a los 15 min)
+  stat-download TOKEN       comprueba el enlace sin consumirlo ni imprimir secretos
+  list                      metadatos (sin contraseñas)
+H
+    ;;
+  *)
+    err "comando desconocido: $cmd"
+    ;;
+esac

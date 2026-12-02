@@ -1,0 +1,29 @@
+# Radicale 3 — Calendario compartido FASIM
+# Escucha solo en localhost; nginx publica HTTPS en /caldav/
+
+[server]
+hosts = 127.0.0.1:5232
+max_connections = 20
+max_content_length = 16777216
+timeout = 30
+
+[auth]
+type = htpasswd
+htpasswd_filename = /etc/fasim-caldav/users.htpasswd
+htpasswd_encryption = bcrypt
+delay = 1
+realm = Calendario FASIM
+
+[rights]
+type = from_file
+file = /etc/fasim-caldav/rights
+
+[storage]
+type = multifilesystem
+filesystem_folder = /var/lib/radicale/collections
+
+[web]
+type = none
+
+[logging]
+level = warning

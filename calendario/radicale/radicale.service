@@ -1,0 +1,23 @@
+[Unit]
+Description=Radicale CalDAV (FASIM)
+After=network.target
+Documentation=https://radicale.org/
+
+[Service]
+Type=simple
+User=radicale
+Group=radicale
+ExecStart=/opt/radicale/venv/bin/radicale --config /etc/fasim-caldav/config
+Restart=on-failure
+RestartSec=3
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/radicale /var/log/radicale
+# El proceso lee config, rights y htpasswd, no necesita escribirlos
+MemoryMax=256M
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

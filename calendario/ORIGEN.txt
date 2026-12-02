@@ -1,0 +1,14 @@
+Origen en el VPS:
+
+  bin/fasim-caldav-ctl, fasim-caldav-verificar  ←  /usr/local/sbin/
+  radicale/config                               ←  /etc/fasim-caldav/config
+  radicale/rights.example                       ←  plantilla; el rights real NO se versiona
+  nginx/                                        ←  /etc/nginx/snippets/fasim-caldav*.conf
+                                                   y calendario.fasim.com.mx.conf.prepared
+  sudoers/fasim-caldav                          ←  /etc/sudoers.d/fasim-caldav
+  radicale/radicale.service                     ←  /etc/systemd/system/radicale.service
+
+No se incluye: panel.secret, users.htpasswd, usuarios.json, secrets/,
+accesos/, downloads/, once/, ni /var/lib/radicale (eventos).
+El arreglo de borrar/arrastrar del calendario web (dic 2026) aún no está
+en esta copia; se resincronizará cuando se despliegue.
