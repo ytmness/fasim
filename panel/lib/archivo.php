@@ -2035,7 +2035,8 @@ function fa_resumen_empresa(array $emp): array {
     $e = $emp['slug'];
     $base = fa_dir_empresa($e);
     $out = ['slug' => $e, 'nombre' => $emp['nombre'], 'secciones' => [], 'antecedentes' => [], 'anios' => [],
-            'archivos' => 0, 'rojos' => 0, 'verdes' => 0, 'grises' => 0, 'tramites' => 0];
+            'archivos' => 0, 'rojos' => 0, 'verdes' => 0, 'grises' => 0, 'tramites' => 0,
+            'semaforo' => ['luz' => 'rojo', 'listos' => 0, 'total' => 0, 'pct' => 0, 'texto' => 'Sin elementos']];
     foreach (fa_secciones() as $k => $s) {
         [$n] = fa_conteo_rec($base . '/' . $k);
         $out['secciones'][] = ['c' => $k, 'nombre' => $s['nombre'], 'n' => $n];
@@ -2057,7 +2058,82 @@ function fa_resumen_empresa(array $emp): array {
         }
         $out['anios'][] = $ra;
     }
+    $out['semaforo'] = fa_semaforo_empresa($emp, $out);
     return $out;
+}
+
+/*
+ * Semáforo de la empresa:
+ *  - cuenta carpetas fijas esperadas (antecedentes, PTU, RIT, minutas, otros) + requisitos de trámites
+ *  - verde sólo con el 100%; amarillo si hay más de la mitad; rojo si hay la mitad o menos
+ */
+function fa_semaforo_empresa(array $emp, ?array $resumen = null): array {
+    $e = $emp['slug'];
+    $base = fa_dir_empresa($e);
+    $r = $resumen;
+    $listos = 0;
+    $total = 0;
+
+    foreach (fa_secciones()['1-antecedentes']['subs'] as $k => $_nom) {
+        $total++;
+        if ($r) {
+            foreach ($r['antecedentes'] as $a) if ($a['c'] === '1-antecedentes/' . $k) { if ($a['n']) $listos++; continue 2; }
+        }
+        [$n] = fa_conteo_rec($base . '/1-antecedentes/' . $k);
+        if ($n) $listos++;
+    }
+
+    foreach (fa_secciones() as $k => $s) {
+        if ($k === '1-antecedentes' || $k === '2-contratos') continue;
+        if (!empty($s['subs'])) {
+            foreach ($s['subs'] as $sk => $_nom) {
+                $total++;
+                [$n] = fa_conteo_rec($base . '/' . $k . '/' . $sk);
+                if ($n) $listos++;
+            }
+        } else {
+            $total++;
+            if ($r) {
+                foreach ($r['secciones'] as $sec) if ($sec['c'] === $k) { if ($sec['n']) $listos++; continue 2; }
+            }
+            [$n] = fa_conteo_rec($base . '/' . $k);
+            if ($n) $listos++;
+        }
+    }
+
+    if ($r) {
+        foreach ($r['anios'] as $ra) {
+            foreach ($ra['tramites'] as $tr) {
+                $apl = (int)$tr['verde'] + (int)$tr['rojo'];
+                $total += $apl;
+                $listos += (int)$tr['verde'];
+            }
+        }
+    } else {
+        foreach (fa_anios_empresa($emp) as $a) {
+            foreach (fa_tramites($emp, $a) as $t) {
+                $st = fa_checklist_estado($emp, $t);
+                $total += (int)$st['verde'] + (int)$st['rojo'];
+                $listos += (int)$st['verde'];
+            }
+        }
+    }
+
+    if ($total <= 0) {
+        return ['luz' => 'rojo', 'listos' => 0, 'total' => 0, 'pct' => 0, 'texto' => 'Sin elementos por revisar'];
+    }
+    $pct = $listos / $total;
+    if ($listos >= $total) {
+        $luz = 'verde';
+        $texto = 'Completo · ' . $listos . '/' . $total;
+    } elseif ($pct > 0.5) {
+        $luz = 'amarillo';
+        $texto = 'Más de la mitad · ' . $listos . '/' . $total;
+    } else {
+        $luz = 'rojo';
+        $texto = ($listos === 0 ? 'Sin avance' : 'Menos de la mitad') . ' · ' . $listos . '/' . $total;
+    }
+    return ['luz' => $luz, 'listos' => $listos, 'total' => $total, 'pct' => (int)round($pct * 100), 'texto' => $texto];
 }
 
 /* ---------- Vaciar / borrar definitivo (sólo lo que ya está en la papelera) (v1) ---------- */

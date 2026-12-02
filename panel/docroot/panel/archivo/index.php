@@ -271,7 +271,7 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
 <title><?= fa_h($titulo) ?> · Archivo · Panel FASIM</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="/panel/assets/panel.css?v=20261124s">
-<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261202p">
+<link rel="stylesheet" href="/panel/assets/archivo.css?v=20261202q">
 <script>try{var v=localStorage.getItem('fa_vista');if(v==='lista'||v==='iconos')document.documentElement.setAttribute('data-vista',v);var s=localStorage.getItem('fa_lateral');if(s==='0')document.documentElement.setAttribute('data-lateral','0');}catch(e){}</script>
 </head>
 <body data-token="<?= fa_h($token) ?>" data-max="<?= FA_MAX_BYTES ?>" data-puede="<?= $puede ? '1' : '0' ?>" data-admin="<?= $yo['admin'] ? '1' : '0' ?>" data-nivel="<?= fa_h($nivel) ?>" data-padre="<?= fa_h($padreUrl) ?>" data-titular="<?= fa_h($titNombre($titular)) ?>" data-e="<?= fa_h($E) ?>" data-c="<?= fa_h($C) ?>">
@@ -628,9 +628,9 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
   <div class="fd-dlg-h"><h2>¿Qué falta por subir?</h2><button type="button" class="fd-x" data-cerrar aria-label="Cerrar">×</button></div>
   <div class="fd-dlg-b fa-pend">
   <p class="fa-pend-leyenda" aria-label="Leyenda del semáforo">
-    <span class="fa-luz verde" aria-hidden="true"></span> Listo
-    <span class="fa-luz amarillo" aria-hidden="true"></span> En progreso
-    <span class="fa-luz rojo" aria-hidden="true"></span> Falta o vacío
+    <span class="fa-luz verde" aria-hidden="true"></span> Empresa al 100%
+    <span class="fa-luz amarillo" aria-hidden="true"></span> Más de la mitad
+    <span class="fa-luz rojo" aria-hidden="true"></span> Mitad o menos
   </p>
   <?php
   $pendEmps = $emp ? [$emp] : $arbol;
@@ -642,9 +642,9 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
     $nDocs = (int)$r['archivos'];
     $nTram = (int)$r['tramites'];
     $nRojos = (int)$r['rojos'];
-    $nVerdes = (int)$r['verdes'];
-    $estadoEmp = $nRojos > 0 ? ($nVerdes > 0 || $nDocs > 0 ? 'amarillo' : 'rojo') : ($nDocs > 0 || $nTram > 0 ? 'verde' : 'rojo');
-    $estadoEmpTxt = $estadoEmp === 'verde' ? 'Al día' : ($estadoEmp === 'amarillo' ? 'Hay pendientes' : 'Sin documentos');
+    $sem = $r['semaforo'];
+    $estadoEmp = (string)$sem['luz'];
+    $estadoEmpTxt = (string)$sem['texto'] . ' (' . (int)$sem['pct'] . '%)';
   ?>
     <article class="fa-pend-emp">
       <header class="fa-pend-head">
@@ -652,13 +652,14 @@ $rolTxt = $yo['admin'] ? 'Administrador' : ($puede && $emp ? 'Titular' : 'Consul
           <span class="fa-luz <?= fa_h($estadoEmp) ?>" title="<?= fa_h($estadoEmpTxt) ?>" aria-hidden="true"></span>
           <div>
             <h3><a href="<?= fa_h(fa_curl($xs)) ?>"><?= fa_h($x['nombre']) ?></a></h3>
-            <p class="fa-pend-titular"><?= $tx ? 'Titular: ' . fa_h($titNombre($tx)) : 'Sin titular asignado' ?></p>
+            <p class="fa-pend-titular"><?= $tx ? 'Titular: ' . fa_h($titNombre($tx)) : 'Sin titular asignado' ?> · <?= fa_h($estadoEmpTxt) ?></p>
           </div>
         </div>
         <ul class="fa-pend-kpis">
           <li><strong><?= $nDocs ?></strong><span><?= $nDocs === 1 ? 'documento' : 'documentos' ?></span></li>
           <li><strong><?= $nTram ?></strong><span><?= $nTram === 1 ? 'trámite' : 'trámites' ?></span></li>
           <li class="<?= $nRojos ? 'malo' : 'bien' ?>"><strong><?= $nRojos ?></strong><span><?= $nRojos === 1 ? 'requisito falta' : 'requisitos faltan' ?></span></li>
+          <li class="<?= $estadoEmp === 'verde' ? 'bien' : ($estadoEmp === 'amarillo' ? '' : 'malo') ?>"><strong><?= (int)$sem['listos'] ?>/<?= (int)$sem['total'] ?></strong><span>avance</span></li>
         </ul>
       </header>
 
